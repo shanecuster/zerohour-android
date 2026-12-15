@@ -303,10 +303,30 @@
     <string name="about_share">Share zerohour ›</string>
     <string name="about_rate">Rate on Google Play ›</string>
     <string name="about_licenses">Open source licenses ›</string>
+    <string name="about_logs">Error log ›</string>
     <string name="about_no_app">No app can open this link.</string>
     <!-- What a share says; the link (Google Play or GitHub) is added after it. -->
     <string name="share_message">zerohour: a to-do list and countdown app with a terminal look.</string>
     <string name="share_chooser">Share zerohour</string>
+
+    <!-- The Error log page (Settings › About › Error log). The log stays on the
+         phone; it leaves only through "copy" or "share". -->
+    <string name="logs_title">Error log</string>
+    <string name="logs_hint">Kept on this phone only. Copy or share it to report a problem.</string>
+    <string name="logs_empty">No errors logged. Anything that goes wrong in the app is written here, and the oldest entries are dropped to keep the file small.</string>
+    <string name="logs_copy">[ copy ]</string>
+    <string name="logs_share">[ share ]</string>
+    <string name="logs_clear">[ clear ]</string>
+    <string name="logs_copied">Copied to the clipboard.</string>
+    <string name="logs_copy_failed">Could not reach the clipboard.</string>
+    <string name="logs_share_failed">No app can receive shared text.</string>
+    <string name="logs_cleared">Cleared.</string>
+    <string name="logs_clear_failed">The log file could not be removed.</string>
+    <string name="logs_clear_question">Clear the log? This deletes every entry from this phone and cannot be undone.</string>
+    <string name="logs_clear_yes">[ clear it ]</string>
+    <string name="logs_clear_no">[ keep ]</string>
+    <string name="logs_share_chooser">Share error log</string>
+    <string name="logs_share_head">zerohour error log</string>
 
     <!-- The Open source licenses page (Settings › About › Open source
          licenses). Component names and version numbers are proper names, so

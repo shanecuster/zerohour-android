@@ -173,7 +173,7 @@ private data class OpenForm(val form: ItemForm, val adding: Boolean, val editing
 /** A line swiped left, waiting for "delete" or "keep": its [id] and [title]. */
 private data class PendingDelete(val id: String, val title: String)
 
-/** Which full page is showing: the main screen with its tabs, settings, sync, reminders, About or licenses. */
+/** Which full page is showing: the main screen with its tabs, settings, sync, reminders, About, licenses or the error log. */
 private enum class Page {
     /** The main screen (header, the chosen tab, the tab bar). */
     MAIN,
@@ -192,6 +192,9 @@ private enum class Page {
 
     /** The open source licenses page, opened from the About page. */
     LICENSES,
+
+    /** The error log page, opened from the About page. */
+    LOGS,
 }
 
 /**
@@ -513,8 +516,12 @@ fun MainRoute() {
                     AboutPage(
                         look = look,
                         onOpenLicenses = { page = Page.LICENSES },
+                        onOpenLogs = { page = Page.LOGS },
                         onClose = { page = Page.SETTINGS },
                     )
+                } else if (page == Page.LOGS) {
+                    // Closing goes back to the About page it came from.
+                    LogsPage(look = look, onClose = { page = Page.ABOUT })
                 } else if (page == Page.LICENSES) {
                     // Closing goes back to the About page it came from.
                     LicensesPage(look = look, onClose = { page = Page.ABOUT })
