@@ -148,6 +148,13 @@ rows:
 - **Rate on Google Play** opens the Play app (or the Play web page without
   it). It is shown only when Google Play installed the app; sideloaded and
   F-Droid installs don't have it. No Google Play library is used.
+- **Error log** shows the errors the app has recorded on this phone (crashes,
+  failed syncs and similar), newest first, with **copy**, **share** (Android's
+  share sheet) and **clear** (which asks first). The file is `errors.log` in the
+  app's private storage, capped at 128 KB: the oldest entries are dropped.
+  Nothing is sent anywhere unless you share it. Release traces use R8's short
+  names, so decode them with that build's `mapping.txt` (kept per release) and
+  the `retrace` tool from the Android command-line tools.
 - **Open source licenses** lists what is built into the app and opens each
   license's full text, offline. Where each text comes from, and how to check
   the list again after a dependency changes, is in `third_party/licenses/`.

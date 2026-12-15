@@ -1,10 +1,12 @@
 # Privacy policy: zerohour for Android
 
-Last updated: 2026-11-22
+Last updated: 2026-12-09
 
 zerohour is a to-do list and countdown app. It does not collect your data, and
 nothing you do in it is sent to the developer. There are no accounts, no ads, no
-analytics, no tracking and no crash reporting built into the app.
+analytics, no tracking and no crash reporting built into the app. (The app does
+keep a local error log on your phone; it is described below and is never sent
+anywhere by the app.)
 
 ## What stays on your device
 
@@ -23,6 +25,17 @@ The app asks for these permissions:
   minute. Optional; without it reminders may come up to about an hour late.
 - `RECEIVE_BOOT_COMPLETED`: to set the reminder alarms again after the phone
   restarts.
+
+## The local error log
+
+When something goes wrong, such as a crash or a sync that fails, the app writes
+a short note to a file in its private storage: the time, the app version, where
+it happened, and the technical error text. The file is kept small: past a fixed
+size the oldest entries are deleted. It is never sent anywhere by the app. You
+can read it under **Settings, About, Error log**, and it leaves your phone only
+if you choose **copy** or **share** there, for example to send it with a bug
+report. **clear** deletes it (after asking), and uninstalling the app or clearing
+its storage removes it.
 
 ## What the app sends over the network
 
