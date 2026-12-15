@@ -332,8 +332,11 @@ re-signs what users download with its own app signing key.
    `RECEIVE_BOOT_COMPLETED`. Re-check Play's exact-alarm policy wording at
    each release.
 
-Code shrinking (R8) is off on purpose; the reason is next to `isMinifyEnabled`
-in `app/build.gradle.kts`.
+Code shrinking (R8) is on for release builds. The keep rules for JNA and the
+UniFFI bridge are in `app/proguard-rules.pro` (the reasons are in that file).
+R8 mistakes only show up as crashes on a real phone, so test every release
+build on a device (reminders, sync, import, the widgets) before it ships, and
+check it with `android analyze app/build/outputs/bundle/release/app-release.aab`.
 
 ### F-Droid
 

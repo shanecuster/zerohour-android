@@ -160,12 +160,25 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
-            // Code shrinking (R8) is deliberately OFF. JNA and the Kotlin that
-            // UniFFI generates look up classes and methods by name while the
-            // app runs, so shrinking would need hand-written "keep" rules, and a
-            // mistake in them only shows up as a crash on a real phone. Turn it
-            // on only together with a rule set that has been tested on a device.
-            isMinifyEnabled = false
+            // Code shrinking (R8) is ON: it removes code nothing calls, speeds
+            // up the rest and renames classes to short names, which makes the
+            // app smaller and faster and is what Google Play's "DEX code
+            // optimization" check looks for. JNA and the Kotlin that UniFFI
+            // generates look up classes and methods by name while the app runs,
+            // so R8 must be told to leave those alone; that is what the keep
+            // rules in proguard-rules.pro do. A mistake in them only shows up
+            // as a crash on a real phone, so test every release build on a
+            // device (reminders, sync, import and the home-screen widgets) before it ships.
+            isMinifyEnabled = true
+            // Also drop resources (images, strings...) that nothing uses. This
+            // only works together with isMinifyEnabled.
+            isShrinkResources = true
+            proguardFiles(
+                // Google's standard rules for Android, with optimizations on.
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                // Our own rules for JNA and the UniFFI bridge.
+                "proguard-rules.pro",
+            )
             // Sign with the release key when all its details are available.
             if (canSignRelease) {
                 signingConfig = signingConfigs.getByName("release")
