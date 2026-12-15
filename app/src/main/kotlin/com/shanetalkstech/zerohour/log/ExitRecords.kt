@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
+import androidx.annotation.RequiresApi
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -73,7 +74,14 @@ object ExitRecords {
         }
     }
 
-    /** The details Android gives about one exit, as text for the log entry. */
+    /**
+     * The details Android gives about one exit, as text for the log entry.
+     *
+     * `@RequiresApi` tells Android's code checker (lint) that this function
+     * only runs on Android 11 (API 30) or newer. It is only called from
+     * [recordNewExits], after the version check at the top of that function.
+     */
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun describe(info: ApplicationExitInfo): String {
         val whenText = SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date(info.timestamp))
         val out = StringBuilder()
