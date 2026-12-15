@@ -47,3 +47,11 @@
 # the Rust library calls back into these classes by name, so the whole package
 # is kept. It is one generated file, so this costs little.
 -keep class uniffi.zerohour_ffi.** { *; }
+
+# --- Readable crash reports in the error log ----------------------------------
+
+# R8 renames classes and methods, so a logged stack trace would read
+# "at a.b.c(SourceFile:12)". Keeping the file names and line numbers (the
+# names stay short, but the numbers survive) lets mapping.txt, which every
+# release build writes, turn that back into real names and lines.
+-keepattributes SourceFile,LineNumberTable
