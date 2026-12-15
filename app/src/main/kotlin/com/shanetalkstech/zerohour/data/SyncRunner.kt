@@ -1,5 +1,6 @@
 package com.shanetalkstech.zerohour.data
 
+import com.shanetalkstech.zerohour.log.ErrorLog
 import android.content.Context
 import com.shanetalkstech.zerohour.R
 import com.shanetalkstech.zerohour.reminders.ReminderScheduler
@@ -103,8 +104,10 @@ object SyncRunner {
             } catch (e: FfiException.Offline) {
                 SyncState.Offline(e.explanation(), atLaunch)
             } catch (e: FfiException) {
+                ErrorLog.record("sync", e)
                 SyncState.Failed(e.explanation(), atLaunch)
             } catch (e: Exception) {
+                ErrorLog.record("sync (unexpected)", e)
                 // Anything else (a bug, or the Keystore failing in a way
                 // nobody expected) must not crash the app from a background
                 // thread. Its own message is not shown: it was not written

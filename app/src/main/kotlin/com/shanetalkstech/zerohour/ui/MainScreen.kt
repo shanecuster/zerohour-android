@@ -1,5 +1,6 @@
 package com.shanetalkstech.zerohour.ui
 
+import com.shanetalkstech.zerohour.log.ErrorLog
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -266,6 +267,7 @@ fun MainRoute() {
             status = try {
                 withContext(Dispatchers.IO) { action(DatabaseHolder.get(context)) }
             } catch (e: FfiException) {
+                ErrorLog.record("main screen action", e)
                 Status(e.explanation(), ColorSlot.DANGER)
             }
             reloads++
@@ -347,6 +349,7 @@ fun MainRoute() {
                 val form = withContext(Dispatchers.IO) { make(DatabaseHolder.get(context)) }
                 openForm = OpenForm(form, adding, editingId)
             } catch (e: FfiException) {
+                ErrorLog.record("open form", e)
                 status = Status(e.explanation(), ColorSlot.DANGER)
                 reloads++
             }
@@ -671,12 +674,14 @@ private suspend fun load(context: Context, narrow: Boolean): LoadState =
         val db = try {
             DatabaseHolder.get(context)
         } catch (e: FfiException) {
+            ErrorLog.record("open database", e)
             return@withContext LoadState.OpenFailed(e.explanation())
         }
         try {
             val now = nowText()
             LoadState.Loaded(db.mainScreen(now, narrow), db.statsScreen(now), db.syncStatus(now))
         } catch (e: FfiException) {
+            ErrorLog.record("load main screen", e)
             LoadState.Failed(e.explanation())
         }
     }

@@ -1,5 +1,6 @@
 package com.shanetalkstech.zerohour.ui
 
+import com.shanetalkstech.zerohour.log.ErrorLog
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -135,6 +136,7 @@ fun ReminderPage(look: TuiLook, columns: Int, onClose: () -> Unit) {
         state = try {
             withContext(Dispatchers.IO) { readState(context) }
         } catch (e: FfiException) {
+            ErrorLog.record("reminders page", e)
             error = e.explanation()
             null
         }
