@@ -30,7 +30,8 @@ The app asks for these permissions:
 
 When something goes wrong, such as a crash or a sync that fails, the app writes
 a short note to a file in its private storage: the time, the app version, where
-it happened, and the technical error text. The file is kept small: past a fixed
+it happened, and the technical error text (for a failed sync, this can include
+the address of your sync server). The file is kept small: past a fixed
 size the oldest entries are deleted. It is never sent anywhere by the app. You
 can read it under **Settings, About, Error log**, and it leaves your phone only
 if you choose **copy** or **share** there, for example to send it with a bug
