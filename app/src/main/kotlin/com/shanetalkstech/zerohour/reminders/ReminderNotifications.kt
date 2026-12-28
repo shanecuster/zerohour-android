@@ -1,6 +1,7 @@
 package com.shanetalkstech.zerohour.reminders
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -36,6 +37,12 @@ import uniffi.zerohour_ffi.ReminderActions
  *
  * Titles and texts come from core ("Fill Out Your Timesheet", "Due 2:00
  * PM"); only the channel's name and description live in strings.xml.
+ *
+ * **On a locked phone** every notification has two versions (see
+ * [notification]): the full one, which names the location ("Due 2:00 PM · Elm
+ * St office"), and a public one without it. Which one the lock screen shows
+ * is the user's choice in Android's settings: with sensitive content hidden
+ * there, it's the public one.
  */
 object ReminderNotifications {
 
@@ -99,35 +106,54 @@ object ReminderNotifications {
             return
         }
         val tag = tagFor(key, itemId)
-        val builder = builder(context, title, reminder.body, accent)
-        // The buttons core chose. Android shows at most three, as words (no
-        // icons: the 0 below). The digest (no item) never has any.
-        if (itemId != null) {
-            // A small helper so each button below is one line.
-            fun event(label: Int, action: String) = builder.addAction(
-                0,
-                context.getString(label),
-                ReminderEventReceiver.intent(context, action, key, tag, itemId, title),
-            )
-            when (reminder.actions) {
-                ReminderActions.NONE -> Unit
-                ReminderActions.DONE -> builder.addAction(
-                    0,
-                    context.getString(R.string.reminder_done),
-                    doneIntent(context, key, tag, itemId, title),
-                )
-                ReminderActions.STOP -> event(R.string.reminder_stop, ReminderEventReceiver.ACTION_STOP)
-                ReminderActions.STOP_FOR_YEAR ->
-                    event(R.string.reminder_stop_year, ReminderEventReceiver.ACTION_STOP)
-                ReminderActions.STOP_KEEP_REMOVE -> {
-                    event(R.string.reminder_stop_year, ReminderEventReceiver.ACTION_STOP)
-                    event(R.string.reminder_keep, ReminderEventReceiver.ACTION_KEEP)
-                    event(R.string.reminder_remove, ReminderEventReceiver.ACTION_REMOVE)
-                }
-            }
-        }
-        context.getSystemService(NotificationManager::class.java).notify(tag, NOTIFICATION_ID, builder.build())
+        // The digest (no item) never has buttons.
+        val actions = if (itemId == null) emptyList() else buttons(context, reminder, tag, itemId)
+        val notification = notification(
+            context,
+            title,
+            body = reminder.fullBody,
+            // Core's text without the location.
+            publicBody = reminder.body,
+            accent = accent,
+            actions = actions,
+        )
+        context.getSystemService(NotificationManager::class.java).notify(tag, NOTIFICATION_ID, notification)
     }
+
+    /**
+     * The buttons core chose for [reminder], about the item [itemId], on the
+     * notification [tag]. Android shows at most three, as words (no icons:
+     * the 0 in [button]).
+     */
+    private fun buttons(
+        context: Context,
+        reminder: PlannedReminder,
+        tag: String,
+        itemId: String,
+    ): List<NotificationCompat.Action> {
+        val key = reminder.key
+        val title = reminder.title
+        // A small helper so each event button below is one line.
+        fun event(label: Int, action: String) =
+            button(context, label, ReminderEventReceiver.intent(context, action, key, tag, itemId, title))
+        return when (reminder.actions) {
+            ReminderActions.NONE -> emptyList()
+            ReminderActions.DONE ->
+                listOf(button(context, R.string.reminder_done, doneIntent(context, key, tag, itemId, title)))
+            ReminderActions.STOP -> listOf(event(R.string.reminder_stop, ReminderEventReceiver.ACTION_STOP))
+            ReminderActions.STOP_FOR_YEAR ->
+                listOf(event(R.string.reminder_stop_year, ReminderEventReceiver.ACTION_STOP))
+            ReminderActions.STOP_KEEP_REMOVE -> listOf(
+                event(R.string.reminder_stop_year, ReminderEventReceiver.ACTION_STOP),
+                event(R.string.reminder_keep, ReminderEventReceiver.ACTION_KEEP),
+                event(R.string.reminder_remove, ReminderEventReceiver.ACTION_REMOVE),
+            )
+        }
+    }
+
+    /** One notification button: the text [label], and what a tap on it sends. */
+    private fun button(context: Context, label: Int, intent: PendingIntent): NotificationCompat.Action =
+        NotificationCompat.Action.Builder(0, context.getString(label), intent).build()
 
     /**
      * Replaces the notification [tag] with the second step of "Remove": "Remove
@@ -137,23 +163,19 @@ object ReminderNotifications {
      */
     fun showRemoveConfirm(context: Context, key: String, tag: String, itemId: String, title: String) {
         if (!canPost(context)) return
-        val builder = builder(
+        // A small helper so each button below is one line.
+        fun event(label: Int, action: String) =
+            button(context, label, ReminderEventReceiver.intent(context, action, key, tag, itemId, title))
+        val notification = notification(
             context,
             context.getString(R.string.reminder_remove_title, title),
-            context.getString(R.string.reminder_remove_text),
-            null,
+            body = context.getString(R.string.reminder_remove_text),
+            actions = listOf(
+                event(R.string.reminder_remove_yes, ReminderEventReceiver.ACTION_REMOVE_CONFIRM),
+                event(R.string.reminder_remove_cancel, ReminderEventReceiver.ACTION_REMOVE_CANCEL),
+            ),
         )
-        builder.addAction(
-            0,
-            context.getString(R.string.reminder_remove_yes),
-            ReminderEventReceiver.intent(context, ReminderEventReceiver.ACTION_REMOVE_CONFIRM, key, tag, itemId, title),
-        )
-        builder.addAction(
-            0,
-            context.getString(R.string.reminder_remove_cancel),
-            ReminderEventReceiver.intent(context, ReminderEventReceiver.ACTION_REMOVE_CANCEL, key, tag, itemId, title),
-        )
-        context.getSystemService(NotificationManager::class.java).notify(tag, NOTIFICATION_ID, builder.build())
+        context.getSystemService(NotificationManager::class.java).notify(tag, NOTIFICATION_ID, notification)
     }
 
     /**
@@ -178,28 +200,57 @@ object ReminderNotifications {
             return
         }
         context.getSystemService(NotificationManager::class.java)
-            .notify(tag, NOTIFICATION_ID, builder(context, title, text, null).build())
+            .notify(tag, NOTIFICATION_ID, notification(context, title, body = text))
     }
 
-    /** The parts every reminder notification shares (see [show]). */
-    private fun builder(context: Context, title: String, body: String, accent: Int?): NotificationCompat.Builder {
+    /**
+     * Builds a notification in its two versions, and returns the full one
+     * with the other inside it:
+     *
+     * - the *private* one says [body], which may name a location. Android
+     *   shows it whenever the phone is unlocked;
+     * - the *public* one says [publicBody], and stands in for it on a lock
+     *   screen that hides sensitive content.
+     *
+     * Everything else is the same in both: the title is shown on the lock
+     * screen too (the owner's choice), and so are the [actions]. Android takes
+     * the buttons from the version it shows, so without them on the public one
+     * "Done" would be missing there. A text without anything to hide needs no
+     * [publicBody]: then both say [body].
+     */
+    private fun notification(
+        context: Context,
+        title: String,
+        body: String,
+        publicBody: String = body,
+        accent: Int? = null,
+        actions: List<NotificationCompat.Action> = emptyList(),
+    ): Notification {
         createChannel(context)
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(body)
-            // The digest's list of titles can be long: let it unfold.
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            // Shown in full on the lock screen too (the owner's choice). To
-            // hide titles there, use VISIBILITY_PRIVATE plus setPublicVersion.
+        // A small helper, because the two versions differ only in their text.
+        fun version(text: String): NotificationCompat.Builder {
+            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(title)
+                .setContentText(text)
+                // The digest's list of titles can be long: let it unfold.
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentIntent(openAppIntent(context))
+                // A tap opens the app and takes the notification away.
+                .setAutoCancel(true)
+            if (accent != null) builder.setColor(accent)
+            actions.forEach { builder.addAction(it) }
+            return builder
+        }
+        val public = version(publicBody)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentIntent(openAppIntent(context))
-            // A tap opens the app and takes the notification away.
-            .setAutoCancel(true)
-        if (accent != null) builder.setColor(accent)
-        return builder
+            .build()
+        return version(body)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(public)
+            .build()
     }
 
     /**
