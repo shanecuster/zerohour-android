@@ -130,6 +130,11 @@
     <!-- The icons in the lists, as screen readers name them. -->
     <string name="location_icon_name">Location</string>
     <string name="note_icon_name">Note</string>
+    <string name="more_icon_name">Show all details</string>
+
+    <!-- The details box, opened with the "more" icon of a line. -->
+    <string name="details_title">" Details "</string>
+    <string name="edit_button">[ edit ]</string>
 
     <!-- Swipes: the word uncovered while a line is dragged. -->
     <string name="swipe_done">done</string>
