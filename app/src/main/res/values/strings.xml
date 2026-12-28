@@ -153,6 +153,7 @@
     <string name="settings_time">Time</string>
     <string name="settings_week">Week starts</string>
     <string name="settings_banner">Banner</string>
+    <string name="settings_note_line">List notes</string>
     <string name="settings_data">Data</string>
     <string name="settings_sync">Sync ›</string>
     <string name="settings_about">About ›</string>

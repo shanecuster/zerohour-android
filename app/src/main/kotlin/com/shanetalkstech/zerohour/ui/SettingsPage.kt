@@ -84,6 +84,7 @@ private enum class RemindersRow { OFF, ON, LATE, BLOCKED }
  * │   Time        ‹ 12-hour ›            │
  * │   Week starts ‹ Sunday ›             │
  * │   Banner      ‹ on ›                 │
+ * │   List notes  ‹ on ›                 │
  * │   Data        ‹ demo ›   (debug only)│
  * │                                      │
  * │   Sync ›                             │
@@ -208,6 +209,15 @@ fun SettingsPage(
                     stringResource(if (s.showBanner) R.string.value_on else R.string.value_off),
                 ) {
                     change { db -> db.setShowBanner(!s.showBanner) }
+                }
+                // Whether the lists show each item's note under its title.
+                // Switched off, a line with a note has the "more" icon instead.
+                ChoiceRow(
+                    look,
+                    stringResource(R.string.settings_note_line),
+                    stringResource(if (s.showNoteLine) R.string.value_on else R.string.value_off),
+                ) {
+                    change { db -> db.setShowNoteLine(!s.showNoteLine) }
                 }
                 if (BuildConfig.DEBUG) {
                     // Debug builds only: demo data in memory, or a real
