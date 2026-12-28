@@ -127,6 +127,9 @@
     <string name="hint_edit_key">tap</string>
     <string name="hint_edit">edit</string>
 
+    <!-- The icons in the lists, as screen readers name them. -->
+    <string name="location_icon_name">Location</string>
+
     <!-- Swipes: the word uncovered while a line is dragged. -->
     <string name="swipe_done">done</string>
     <string name="swipe_delete">delete</string>

@@ -786,6 +786,8 @@ private fun MainScreenContent(
             BannerView(look, screen.banner)
         }
 
+        // Both lists draw the details under the titles the same way.
+        val detailLook = DetailLook(locationIcon = screen.locationIcon)
         // The chosen tab's content takes all the height the rows around it
         // leave (`weight(1f)`: the whole share of the free space).
         val fill = Modifier
@@ -798,6 +800,7 @@ private fun MainScreenContent(
                 taskIcon = screen.taskIcon,
                 narrow = narrow,
                 showDates = columns >= DATE_COLUMNS,
+                detailLook = detailLook,
                 onEdit = onEdit,
                 onComplete = onComplete,
                 onDelete = onDelete,
@@ -810,6 +813,7 @@ private fun MainScreenContent(
                 eventIcon = screen.eventIcon,
                 narrow = narrow,
                 showDates = columns >= DATE_COLUMNS,
+                detailLook = detailLook,
                 onEdit = onEdit,
                 onComplete = onComplete,
                 onDelete = onDelete,

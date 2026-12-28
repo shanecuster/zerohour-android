@@ -43,6 +43,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -74,7 +76,8 @@ import uniffi.zerohour_ffi.TaskRow
 //
 // Unlike in the terminal app, where it follows the title, an item's location
 // gets its own line below, starting under the title: a phone is too narrow
-// for both on one line. An item without a location has no such line.
+// for both on one line. An icon in front says what the text is. An item
+// without a location has no such line.
 
 /**
  * Each list line is this many character rows tall. The terminal uses one row
@@ -83,8 +86,8 @@ import uniffi.zerohour_ffi.TaskRow
  */
 const val LINE_ROWS = 2
 
-/** The most lines a location takes in a list; the rest is cut with "…". */
-private const val LOCATION_LINES = 2
+/** The most lines each detail takes in a list; the rest is cut with "…". */
+private const val DETAIL_LINES = 2
 
 /** Width of the date column ("Thu Oct 08" or "Oct 07 2027"), as in the terminal app. */
 private const val DATE_CELLS = 11
@@ -96,11 +99,38 @@ private const val PRIORITY_NAME_CELLS = 6
 private const val REPEAT_CELLS = 17
 
 /**
+ * What both lists need to draw the details under a title, besides the items
+ * themselves: the icons for the chosen icon mode ([locationIcon]).
+ */
+data class DetailLook(val locationIcon: String)
+
+/**
+ * One detail under an item's title, such as its location: the [icon] in front
+ * of it in the colour [slot], and the [text] itself. [iconName] is the icon's
+ * name for screen readers (a string resource), which can't read the icon.
+ */
+private data class DetailLine(val icon: String, val slot: ColorSlot, val iconName: Int, val text: String)
+
+/**
+ * The details to show under an item's title, top to bottom: its [location],
+ * if it has one. The icon's colour is the one the terminal app gives a
+ * location. This is an extension function: it reads the icons of the
+ * [DetailLook] it is called on.
+ */
+private fun DetailLook.linesFor(location: String?): List<DetailLine> =
+    // `listOfNotNull` leaves out what is null, so an item without a location
+    // gets an empty list.
+    listOfNotNull(
+        location?.let { DetailLine(locationIcon, ColorSlot.TASK, R.string.location_icon_name, it) },
+    )
+
+/**
  * The Tasks box: the open tasks, already sorted by core.
  *
  * - [taskIcon]: the marker icon for the chosen icon mode.
  * - [narrow]: true on screens under 60 columns (short texts, fewer columns).
  * - [showDates]: true on screens 90 columns or wider (adds the date column).
+ * - [detailLook]: how to draw the details under the titles.
  * - [onEdit]: one tap on a line, with the task's ID (opens it for editing).
  *   The marker in front of each line is only a picture of a checkbox:
  *   tapping it edits too, it does not tick the task off.
@@ -118,6 +148,7 @@ fun TasksBox(
     taskIcon: String,
     narrow: Boolean,
     showDates: Boolean,
+    detailLook: DetailLook,
     onEdit: (String) -> Unit,
     onComplete: (String) -> Unit,
     onDelete: (id: String, title: String) -> Unit,
@@ -155,8 +186,8 @@ fun TasksBox(
                             onTap = { onEdit(task.id) },
                             onSwipeRight = { onComplete(task.id) },
                             onSwipeLeft = { onDelete(task.id, task.plainTitle) },
-                            location = task.location,
-                            locationIndent = titleIndent(markerCells, priorityCells),
+                            details = detailLook.linesFor(task.location),
+                            detailIndent = titleIndent(markerCells, priorityCells),
                         ) {
                             CellText(look, taskIcon, sectionColor, markerCells)
                             Gap(look)
@@ -199,6 +230,7 @@ fun EventsBox(
     eventIcon: String,
     narrow: Boolean,
     showDates: Boolean,
+    detailLook: DetailLook,
     onEdit: (String) -> Unit,
     onComplete: (String) -> Unit,
     onDelete: (id: String, title: String) -> Unit,
@@ -227,8 +259,8 @@ fun EventsBox(
                 // the terminal app). Its width is the widest mark shown.
                 val markCells = events.mapNotNull { it.mark }.maxOfOrNull { cellCount(it.text) }
                 // The bell column, when shown, moves the titles to the right,
-                // and the locations under them too.
-                val locationIndent =
+                // and the details under them too.
+                val detailIndent =
                     if (markCells == null) titleIndent(markerCells) else titleIndent(markerCells, markCells)
 
                 // `fillMaxSize`: the list takes the whole box even when its lines
@@ -240,8 +272,8 @@ fun EventsBox(
                             onTap = { onEdit(event.id) },
                             onSwipeRight = { onComplete(event.id) },
                             onSwipeLeft = { onDelete(event.id, event.title) },
-                            location = event.location,
-                            locationIndent = locationIndent,
+                            details = detailLook.linesFor(event.location),
+                            detailIndent = detailIndent,
                         ) {
                             CellText(look, eventIcon, sectionColor, markerCells)
                             if (markCells != null) {
@@ -376,9 +408,9 @@ private class SwipeFling(
 
 /**
  * One list line: a row of cells, at least [LINE_ROWS] character rows tall,
- * with its contents centred vertically. An item's [location], if it has one,
- * goes under the cells, [locationIndent] columns in, and makes the line one
- * or two rows taller. All of the line, the location included, can be tapped
+ * with its contents centred vertically. An item's [details], if it has any,
+ * go under the cells, [detailIndent] columns in, and each makes the line one
+ * or two rows taller. All of the line, the details included, can be tapped
  * and swiped.
  *
  * Touch, as the plan sets out: one tap runs [onTap]; dragging the line to
@@ -404,8 +436,8 @@ private fun SwipeLine(
     onTap: () -> Unit,
     onSwipeRight: () -> Unit,
     onSwipeLeft: () -> Unit,
-    location: String?,
-    locationIndent: Int,
+    details: List<DetailLine>,
+    detailIndent: Int,
     content: @Composable RowScope.() -> Unit,
 ) {
     val state = remember { AnchoredDraggableState(initialValue = SwipeAnchor.REST) }
@@ -488,10 +520,10 @@ private fun SwipeLine(
                     flingBehavior = fling,
                 )
                 .clickable(onClick = onTap)
-                // With a location the texts fill the line's two rows, so half
-                // a blank row above and below keeps them apart from the next
-                // item: the same blank a line without a location has.
-                .padding(vertical = if (location == null) 0.dp else look.cell.rows(1) / 2),
+                // With details the texts fill the line's rows, so half a blank
+                // row above and below keeps them apart from the next item: the
+                // same blank a line without details has.
+                .padding(vertical = if (details.isEmpty()) 0.dp else look.cell.rows(1) / 2),
             verticalArrangement = Arrangement.Center,
         ) {
             // The cells: icons, title, due text. Always the first line.
@@ -500,7 +532,7 @@ private fun SwipeLine(
                 verticalAlignment = Alignment.CenterVertically,
                 content = content,
             )
-            if (location != null) LocationText(look, location, locationIndent)
+            for (detail in details) DetailText(look, detail, detailIndent)
         }
     }
 }
@@ -585,22 +617,42 @@ private fun RowScope.TitleText(look: TuiLook, text: String, color: Color) {
 }
 
 /**
- * An item's [location] on its own muted line under the title, starting
- * [indentCells] columns in (see [titleIndent]). It may use all the width to
- * the right edge, also under the due text, because nothing else is on this
- * line. A long one wraps between words onto a second line, and ends in "…"
- * after [LOCATION_LINES] lines; the edit form shows it whole.
+ * One [detail] of an item on its own line under the title, starting
+ * [indentCells] columns in (see [titleIndent]): the icon in its colour, then
+ * the text, muted so it doesn't compete with the titles. The text may use all
+ * the width to the right edge, also under the due text, because nothing else
+ * is on this line. A long one wraps between words onto a second line, lined
+ * up under the first, and ends in "…" after [DETAIL_LINES] lines.
  */
 @Composable
-private fun LocationText(look: TuiLook, location: String, indentCells: Int) {
-    BasicText(
-        text = location,
-        modifier = Modifier.padding(start = look.cell.columns(indentCells)),
-        style = look.text.copy(color = look.color(ColorSlot.MUTED)),
-        maxLines = LOCATION_LINES,
-        overflow = TextOverflow.Ellipsis,
-    )
+private fun DetailText(look: TuiLook, detail: DetailLine, indentCells: Int) {
+    val iconName = stringResource(detail.iconName)
+    // The icon and the text share a Box, each moved in from its left edge, so
+    // the text's place doesn't depend on how wide the icon is drawn.
+    Box(modifier = Modifier.fillMaxWidth()) {
+        BasicText(
+            text = detail.icon,
+            modifier = Modifier
+                .padding(start = look.cell.columns(indentCells))
+                // Screen readers say the name instead of the icon's character.
+                // `clearAndSetSemantics` replaces the text they would get;
+                // plain `semantics` would only add to it.
+                .clearAndSetSemantics { contentDescription = iconName },
+            style = look.text.copy(color = look.color(detail.slot)),
+            maxLines = 1,
+        )
+        BasicText(
+            text = detail.text,
+            modifier = Modifier.padding(start = look.cell.columns(detailTextIndent(indentCells, detail.icon))),
+            style = look.text.copy(color = look.color(ColorSlot.MUTED)),
+            maxLines = DETAIL_LINES,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
+
+/** Where a detail's text starts: after its [icon], which starts at [indentCells], and one blank. */
+private fun detailTextIndent(indentCells: Int, icon: String): Int = indentCells + titleIndent(cellCount(icon))
 
 /** A line of de-emphasized text, for the empty-box messages. */
 @Composable
