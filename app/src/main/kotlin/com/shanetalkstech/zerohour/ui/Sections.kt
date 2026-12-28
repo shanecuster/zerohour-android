@@ -62,8 +62,8 @@ import uniffi.zerohour_ffi.TaskRow
 // The Tasks and Events boxes of the main screen. Their columns follow the
 // terminal app's main screen (tui/src/ui/list.rs in the zerohour repo):
 //
-//   Tasks:  marker  priority  title...  [date]  due   [priority name]
-//   Events: marker  [bell]  title...  [date]  countdown  [repeat]
+//   Tasks:  marker  priority  title · location...  [date]  due   [priority name]
+//   Events: marker  [bell]  title · location...  [date]  countdown  [repeat]
 //   (running events come first, with "19 days left"; core sorts and words them)
 //
 // with one blank column between columns. The parts in [brackets] appear only
@@ -151,7 +151,7 @@ fun TasksBox(
                             Gap(look)
                             CellText(look, task.priorityIcon, look.color(task.prioritySlot), priorityCells)
                             Gap(look)
-                            TitleText(look, task.title, look.color(task.titleSlot))
+                            TitleText(look, task.title, look.color(task.titleSlot), task.location)
                             if (showDates) {
                                 Gap(look)
                                 CellText(look, task.dateText, look.color(ColorSlot.MUTED), DATE_CELLS)
@@ -241,7 +241,7 @@ fun EventsBox(
                                 )
                             }
                             Gap(look)
-                            TitleText(look, event.title, look.color(ColorSlot.FOREGROUND))
+                            TitleText(look, event.title, look.color(ColorSlot.FOREGROUND), event.location)
                             if (showDates) {
                                 Gap(look)
                                 CellText(look, event.dateText, look.color(ColorSlot.MUTED), DATE_CELLS)
@@ -532,17 +532,38 @@ private fun CellText(look: TuiLook, text: String, color: Color, cells: Int, bold
  * The title column: it takes all the width the fixed columns leave
  * (`weight(1f)`), and a title that is too long ends in "…", as in the
  * terminal app. `RowScope` is needed because `weight` only exists inside a Row.
+ *
+ * The item's [location], if it has one, follows the title in the muted colour
+ * ("Dentist · Elm St office"), when there is useful room for it (see
+ * [hasRoomForLocation]).
  */
 @Composable
-private fun RowScope.TitleText(look: TuiLook, text: String, color: Color) {
-    BasicText(
-        text = text,
-        modifier = Modifier.weight(1f),
-        style = look.text.copy(color = color),
-        maxLines = 1,
-        softWrap = false,
-        overflow = TextOverflow.Ellipsis,
-    )
+private fun RowScope.TitleText(look: TuiLook, text: String, color: Color, location: String?) {
+    // `BoxWithConstraints` tells its content how much width it got
+    // (`maxWidth`), which is needed to know whether the location fits.
+    BoxWithConstraints(modifier = Modifier.weight(1f)) {
+        // Whole columns. The small extra keeps a width of exactly 30 columns
+        // from being counted as 29.99 and rounded down to 29.
+        val columns = (maxWidth / look.cell.columns(1) + 0.01f).toInt()
+        // `buildAnnotatedString` makes one text with parts in different
+        // styles. Being one text, a location that is too long ends in "…" at
+        // the column's edge, just like a title.
+        val line = buildAnnotatedString {
+            append(text)
+            if (location != null && hasRoomForLocation(text, location, columns)) {
+                withStyle(SpanStyle(color = look.color(ColorSlot.MUTED))) {
+                    append(LOCATION_SEPARATOR + location)
+                }
+            }
+        }
+        BasicText(
+            text = line,
+            style = look.text.copy(color = color),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** A line of de-emphasized text, for the empty-box messages. */

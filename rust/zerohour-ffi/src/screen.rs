@@ -121,6 +121,9 @@ pub struct TaskRow {
     pub date_text: String,
     /// The "due in 3d" text and its colour.
     pub due: TextLabel,
+    /// Where it takes place, on one line, if the task has a location. Shown
+    /// muted after the title.
+    pub location: Option<String>,
     /// The task's notes, if it has any.
     pub notes: Option<String>,
 }
@@ -147,6 +150,9 @@ pub struct EventRow {
     pub mark: Option<TextLabel>,
     /// "↻ yearly", or empty for one-off events (wide screens only).
     pub repeat_text: String,
+    /// Where it takes place, on one line, if the event has a location. Shown
+    /// muted after the title.
+    pub location: Option<String>,
     /// The event's notes, if it has any.
     pub notes: Option<String>,
 }
@@ -238,6 +244,9 @@ impl Database {
                 date_text: view::date_text(task.date, today),
                 due: view::due_label(&task, now, narrow, mode, settings.time_format).into(),
                 plain_title: task.title.clone(),
+                // Core tidies it (one line, single blanks), because a synced
+                // item could hold anything.
+                location: view::location_text(&task),
                 // The fields used above only borrowed `task`; these two move
                 // its strings out, so they come last.
                 id: task.id,
@@ -264,6 +273,7 @@ impl Database {
                     bold: false,
                 }),
                 repeat_text: view::repeat_text(&row.item, mode),
+                location: view::location_text(&row.item),
                 id: row.item.id,
                 title: row.item.title,
                 notes: row.item.notes,
@@ -403,6 +413,26 @@ mod tests {
             "{}",
             screen.banner.tagline
         );
+    }
+
+    #[test]
+    fn rows_carry_their_location_apart_from_the_title() {
+        let screen = demo().main_screen(NOW.to_string(), true).unwrap();
+        let cabin = screen
+            .tasks
+            .iter()
+            .find(|t| t.title == "Book a cabin for the lake trip")
+            .unwrap();
+        assert_eq!(cabin.location.as_deref(), Some("Pine Lake"));
+        let concert = screen
+            .events
+            .iter()
+            .find(|e| e.title == "Jazz concert in the park")
+            .unwrap();
+        assert_eq!(concert.location.as_deref(), Some("North lawn"));
+        // Most items have none.
+        assert!(screen.tasks.iter().any(|t| t.location.is_none()));
+        assert!(screen.events.iter().any(|e| e.location.is_none()));
     }
 
     #[test]
