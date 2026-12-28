@@ -505,6 +505,14 @@ private fun FieldsBox(
 }
 
 /**
+ * True for the fields whose text box wraps, so their value can take several
+ * lines: the location and the notes, the two texts that can get long. An
+ * extension property: it reads as if [FormField] had it itself.
+ */
+private val FormField.wraps: Boolean
+    get() = this == FormField.LOCATION || this == FormField.NOTES
+
+/**
  * One field: "› Label      value", then, depending on the field, the day
  * checkboxes, the preview line, or the calendar link under it.
  */
@@ -530,8 +538,7 @@ private fun FieldLine(
     }
     val marker = if (isFocused) "› " else "  "
     val indent = Modifier.padding(start = look.cell.columns(VALUE_INDENT_CELLS))
-    // The location is the one value that can take several lines.
-    val wraps = row.field == FormField.LOCATION
+    val wraps = row.field.wraps
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -617,10 +624,11 @@ private fun FieldLine(
  * A text box in the terminal style: the bundled font, the theme's text
  * colour, an accent-coloured cursor, and no frame.
  *
- * It has one line, which scrolls sideways when the text is longer. The
- * location's box wraps onto more lines instead, so a long address can be read
- * whole. It still holds a single line of *text*: Enter goes to the next box,
- * as in the others, and pasted line breaks become blanks.
+ * It has one line, which scrolls sideways when the text is longer. The boxes
+ * of the location and the notes wrap onto more lines instead, so a long text
+ * can be read whole. Enter still goes to the next box, as in the others. A
+ * location is a single line of *text*, so pasted line breaks become blanks
+ * there; a note keeps the ones it has, and each starts a new line.
  *
  * The text box keeps its own copy of the text together with the cursor
  * position (`TextFieldValue`); every change is passed on with [onText]. If
@@ -666,8 +674,7 @@ private fun TextInput(
         null
     }
 
-    // Only the location wraps (see above).
-    val wraps = field == FormField.LOCATION
+    val wraps = field.wraps
     val focusManager = LocalFocusManager.current
 
     BasicTextField(
