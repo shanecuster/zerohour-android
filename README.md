@@ -14,9 +14,9 @@ Status: early development. The app is built in small steps (see
 app and pinned to one commit.
 
 Both can have an optional **location**: one line of text you type, like an
-address or an office name, up to 200 characters. The lists show it muted after
-the title when there's room, and reminders name it. The app never reads the
-phone's own location.
+address or an office name, up to 200 characters. The lists show it muted on its
+own line under the title, on up to two lines; tap the item to read a longer one
+whole. Reminders name it too. The app never reads the phone's own location.
 
 ## Gestures
 
