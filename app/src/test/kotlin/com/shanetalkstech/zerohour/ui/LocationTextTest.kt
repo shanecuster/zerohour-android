@@ -1,8 +1,6 @@
 package com.shanetalkstech.zerohour.ui
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Tests for the location rules in LocationText.kt. */
@@ -23,26 +21,14 @@ class LocationTextTest {
         assertEquals(pasted.length, onOneLine(pasted).length)
     }
 
-    /** With 8 columns left a long location is shortened into them; with 7 it is left out. */
+    /** The location starts under the title, whatever icons are in front of it. */
     @Test
-    fun aLongLocationNeedsUsefulRoom() {
-        val title = "x".repeat(23)
-        assertTrue(hasRoomForLocation(title, "Elm St office", 23 + 3 + 8))
-        assertFalse(hasRoomForLocation(title, "Elm St office", 23 + 3 + 7))
-    }
-
-    /** A short location is shown in less room, as long as all of it fits. */
-    @Test
-    fun aShortLocationShowsWhenItFitsWhole() {
-        val title = "x".repeat(28)
-        assertTrue(hasRoomForLocation(title, "Gym", 28 + 3 + 3))
-        assertFalse(hasRoomForLocation(title, "Gym", 28 + 3 + 2))
-    }
-
-    /** A title that fills the line, or is too long for it, leaves no room. */
-    @Test
-    fun aTitleNeverMakesRoomForItsLocation() {
-        assertFalse(hasRoomForLocation("x".repeat(30), "Gym", 30))
-        assertFalse(hasRoomForLocation("x".repeat(60), "Gym", 30))
+    fun theLocationStartsUnderTheTitle() {
+        // A task: "☐ ▲ Title", and "[ ] ^ Title" with ASCII icons.
+        assertEquals(4, titleIndent(1, 1))
+        assertEquals(6, titleIndent(3, 1))
+        // An event: "◷ Title", and "◷ ♪ Title" when the bell is shown.
+        assertEquals(2, titleIndent(1))
+        assertEquals(4, titleIndent(1, 1))
     }
 }

@@ -122,7 +122,7 @@ pub struct TaskRow {
     /// The "due in 3d" text and its colour.
     pub due: TextLabel,
     /// Where it takes place, on one line, if the task has a location. Shown
-    /// muted after the title.
+    /// muted on its own line under the title.
     pub location: Option<String>,
     /// The task's notes, if it has any.
     pub notes: Option<String>,
@@ -151,7 +151,7 @@ pub struct EventRow {
     /// "↻ yearly", or empty for one-off events (wide screens only).
     pub repeat_text: String,
     /// Where it takes place, on one line, if the event has a location. Shown
-    /// muted after the title.
+    /// muted on its own line under the title.
     pub location: Option<String>,
     /// The event's notes, if it has any.
     pub notes: Option<String>,
