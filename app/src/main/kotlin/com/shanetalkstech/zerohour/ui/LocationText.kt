@@ -21,8 +21,8 @@ fun onOneLine(text: String): String =
 /**
  * How many columns a list line's title starts from the left edge: the widths
  * of the icon columns in front of it ([iconCells]), each with the one blank
- * after it. The location's own line starts at the same column, so the two
- * line up.
+ * after it. The details under the title start at the same column, so they
+ * line up with it.
  *
  * `vararg` lets the caller pass as many widths as there are icon columns: a
  * task has two, an event has one, or two when the bell is shown.

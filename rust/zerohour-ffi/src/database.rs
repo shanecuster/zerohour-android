@@ -117,6 +117,8 @@ pub struct DisplaySettings {
     pub icon_mode: IconMode,
     /// Whether the big "zerohour" banner and its tagline are shown.
     pub show_banner: bool,
+    /// Whether the lists show an item's note under its title.
+    pub show_note_line: bool,
     /// How Tasks and Events share the height.
     pub layout: LayoutMode,
 }
@@ -132,6 +134,8 @@ pub(crate) struct StoredSettings {
     pub time_format: TimeFormat,
     /// Whether the banner is shown.
     pub show_banner: bool,
+    /// Whether the lists show an item's note under its title.
+    pub show_note_line: bool,
     /// How Tasks and Events share the height.
     pub layout: LayoutMode,
 }
@@ -149,6 +153,9 @@ impl StoredSettings {
         let icon_mode = db.get_setting(settings_keys::ICON_MODE)?;
         let time_format = db.get_setting(settings_keys::TIME_FORMAT)?;
         let banner = db.get_setting(settings_keys::BANNER)?;
+        // The phone's own notes setting. The terminal app's is another one
+        // (`NOTES_VIEW`: off, inline or detail) and isn't read here.
+        let note_line = db.get_setting(settings_keys::NOTE_LINE)?;
         let layout = db.get_setting(settings_keys::LAYOUT)?;
 
         Ok(StoredSettings {
@@ -164,6 +171,9 @@ impl StoredSettings {
             time_format: TimeFormat::parse(time_format.as_deref()),
             // The terminal app stores "on" or "off"; only "off" hides it.
             show_banner: banner.as_deref() != Some("off"),
+            // On unless switched off: nothing saved, or a word this version
+            // doesn't know, counts as "on".
+            show_note_line: note_line.as_deref() != Some("off"),
             // "fit" picks Fit; anything else (including nothing) is Split.
             layout: if layout.as_deref() == Some("fit") {
                 LayoutMode::Fit
@@ -179,6 +189,7 @@ impl StoredSettings {
             theme: ThemeInfo::from(self.theme),
             icon_mode: self.icon_mode.into(),
             show_banner: self.show_banner,
+            show_note_line: self.show_note_line,
             layout: self.layout,
         }
     }

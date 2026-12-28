@@ -127,6 +127,15 @@
     <string name="hint_edit_key">tap</string>
     <string name="hint_edit">edit</string>
 
+    <!-- The icons in the lists, as screen readers name them. -->
+    <string name="location_icon_name">Location</string>
+    <string name="note_icon_name">Note</string>
+    <string name="more_icon_name">Show all details</string>
+
+    <!-- The details box, opened with the "more" icon of a line. -->
+    <string name="details_title">" Details "</string>
+    <string name="edit_button">[ edit ]</string>
+
     <!-- Swipes: the word uncovered while a line is dragged. -->
     <string name="swipe_done">done</string>
     <string name="swipe_delete">delete</string>
@@ -144,6 +153,7 @@
     <string name="settings_time">Time</string>
     <string name="settings_week">Week starts</string>
     <string name="settings_banner">Banner</string>
+    <string name="settings_note_line">List notes</string>
     <string name="settings_data">Data</string>
     <string name="settings_sync">Sync ›</string>
     <string name="settings_about">About ›</string>

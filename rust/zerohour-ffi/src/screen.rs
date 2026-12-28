@@ -191,6 +191,13 @@ pub struct MainScreen {
     pub stats_icon: String,
     /// The settings icon (the gear in the header that opens settings).
     pub settings_icon: String,
+    /// The icon in front of an item's location in the lists.
+    pub location_icon: String,
+    /// The icon in front of an item's note in the lists.
+    pub note_icon: String,
+    /// The "there is more to read" icon on a line whose location or note
+    /// isn't shown whole. Tapping it opens the details.
+    pub details_icon: String,
     /// The open tasks, already sorted for the screen.
     pub tasks: Vec<TaskRow>,
     /// The visible events, already sorted soonest first.
@@ -296,6 +303,9 @@ impl Database {
             event_icon: Icon::Event.get(mode).to_string(),
             stats_icon: Icon::Stats.get(mode).to_string(),
             settings_icon: Icon::Settings.get(mode).to_string(),
+            location_icon: Icon::Location.get(mode).to_string(),
+            note_icon: Icon::Note.get(mode).to_string(),
+            details_icon: Icon::Details.get(mode).to_string(),
             tasks,
             events,
         })
@@ -436,6 +446,40 @@ mod tests {
     }
 
     #[test]
+    fn the_list_icons_are_one_cell_wide_and_all_different() {
+        use crate::database::IconMode;
+        let db = demo();
+        for mode in [IconMode::Nerd, IconMode::Unicode, IconMode::Ascii] {
+            db.set_icon_mode(mode).unwrap();
+            let screen = db.main_screen(NOW.to_string(), true).unwrap();
+            let icons = [
+                &screen.location_icon,
+                &screen.note_icon,
+                &screen.details_icon,
+            ];
+            for (i, icon) in icons.iter().enumerate() {
+                // The list gives each of them one column. Kotlin counts one
+                // cell per character, so one character is one column.
+                assert_eq!(icon.chars().count(), 1, "{mode:?} {icon}");
+                assert!(!icons[i + 1..].contains(icon), "{mode:?} {icon} twice");
+            }
+        }
+    }
+
+    #[test]
+    fn due_texts_after_tomorrow_have_the_tasks_colour() {
+        // Core's rule since the new pin; it used to be `Muted`.
+        let screen = demo().main_screen(NOW.to_string(), false).unwrap();
+        let later: Vec<_> = screen
+            .tasks
+            .iter()
+            .filter(|t| t.due.text.starts_with("due in"))
+            .collect();
+        assert!(!later.is_empty(), "the demo has tasks due later");
+        assert!(later.iter().all(|t| t.due.slot == ColorSlot::Task));
+    }
+
+    #[test]
     fn narrow_mode_asks_core_for_the_short_texts() {
         let db = demo();
         let wide = db.main_screen(NOW.to_string(), false).unwrap();
@@ -496,6 +540,9 @@ mod tests {
         assert_eq!(screen.event_icon, "(o)");
         assert_eq!(screen.stats_icon, "#");
         assert_eq!(screen.settings_icon, "*");
+        assert_eq!(screen.location_icon, "@");
+        assert_eq!(screen.note_icon, "=");
+        assert_eq!(screen.details_icon, ">");
         // ASCII mode uses the 4-row ASCII letters.
         assert_eq!(screen.banner.lines.len(), 4);
         // A fresh database has nothing in it, and the tagline is the date.

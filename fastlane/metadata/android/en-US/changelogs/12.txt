@@ -1,0 +1,5 @@
+- New: notes are shown in the lists, under the title. Switch them off with Settings > List notes.
+- New: when a location or note is too long for the list, tap the icon after the title to read and copy all of it.
+- Locations and notes have their own icons.
+- Long notes wrap in the edit form.
+- Due dates after tomorrow are in color instead of grey.

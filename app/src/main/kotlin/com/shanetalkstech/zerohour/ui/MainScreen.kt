@@ -211,7 +211,8 @@ private enum class Page {
  * Touch: the tab bar switches between Tasks, Events and Stats; the sync
  * indicator in the header (when sync is on) runs "Sync now", asking once
  * first if this phone has never synced but already has items; "+ add"
- * above the tab bar opens a new form; one tap on a line opens it for editing; swiping
+ * above the tab bar opens a new form; one tap on a line opens it for editing, and
+ * one on its "more" icon shows its whole location and note; swiping
  * a line right completes it; swiping it left asks whether to delete it. The
  * back gesture on the Events or Stats tab goes back to Tasks, and only on
  * Tasks leaves the app.
@@ -238,6 +239,9 @@ fun MainRoute() {
     var status by remember { mutableStateOf<Status?>(null) }
     var openForm by remember { mutableStateOf<OpenForm?>(null) }
     var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
+    // The ID of the item whose details box is open. `rememberSaveable` keeps
+    // it open if Android recreates the screen (a foldable being unfolded).
+    var detailsId by rememberSaveable { mutableStateOf<String?>(null) }
     // The item count to show in the first-sync question while it is open.
     var askFirstSync by remember { mutableStateOf<Int?>(null) }
     // Where "Sync now" stands. `collectAsState` redraws whatever reads it
@@ -415,7 +419,7 @@ fun MainRoute() {
     // delete box is open, their own back handling applies instead.
     BackHandler(
         enabled = tab != Tab.TASKS && page == Page.MAIN && openForm == null &&
-            pendingDelete == null && askFirstSync == null,
+            pendingDelete == null && detailsId == null && askFirstSync == null,
     ) {
         tab = Tab.TASKS
     }
@@ -575,6 +579,7 @@ fun MainRoute() {
                             }
                         },
                         onAdd = { openFormWith(adding = true) { it.newForm() } },
+                        onDetails = { detailsId = it },
                         onEdit = { id -> openFormWith(adding = false, editingId = id) { it.editForm(id) } },
                         onComplete = ::complete,
                         onDelete = { id, title ->
@@ -608,6 +613,40 @@ fun MainRoute() {
                             },
                         ),
                     )
+                    val openId = detailsId
+                    if (openId != null) {
+                        val details = s.screen.detailsOf(openId)
+                        if (details == null) {
+                            // The item left the lists (a sync, or a reminder's
+                            // "Done"): forget it, so the box doesn't come back
+                            // by itself if the item does. State is changed in
+                            // an effect, never in the middle of drawing.
+                            LaunchedEffect(openId) { detailsId = null }
+                        } else {
+                            // Back means "close".
+                            BackHandler { detailsId = null }
+                            // The same tap-swallowing layer as the delete box.
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clickable(interactionSource = null, indication = null, onClick = {}),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                DetailsBox(
+                                    look = look,
+                                    columns = columns,
+                                    details = details,
+                                    locationIcon = s.screen.locationIcon,
+                                    noteIcon = s.screen.noteIcon,
+                                    onEdit = {
+                                        detailsId = null
+                                        openFormWith(adding = false, editingId = openId) { it.editForm(openId) }
+                                    },
+                                    onClose = { detailsId = null },
+                                )
+                            }
+                        }
+                    }
                     val pending = pendingDelete
                     if (pending != null) {
                         // Back means "keep", like the terminal app's n / Esc.
@@ -736,6 +775,7 @@ private fun millisUntilNextMinute(): Long {
  * runs when the gear in the header is tapped. [syncLine] is the header's
  * sync indicator (null: none), and [onSync] runs when it is tapped. [onAdd] runs when
  * "+ add" is tapped, [onEdit] when a line is tapped (with the item's ID),
+ * [onDetails] when a line's "more" icon is tapped (with the ID too),
  * [onComplete] when one is swiped right, [onDelete] when one is swiped left
  * (with its ID and title). [pull] is passed to the Tasks and Events boxes for
  * pulling the list down to sync.
@@ -756,6 +796,7 @@ private fun MainScreenContent(
     syncLine: SyncLine?,
     onSync: () -> Unit,
     onAdd: () -> Unit,
+    onDetails: (String) -> Unit,
     onEdit: (String) -> Unit,
     onComplete: (String) -> Unit,
     onDelete: (id: String, title: String) -> Unit,
@@ -786,6 +827,13 @@ private fun MainScreenContent(
             BannerView(look, screen.banner)
         }
 
+        // Both lists draw the details under the titles the same way.
+        val detailLook = DetailLook(
+            locationIcon = screen.locationIcon,
+            noteIcon = screen.noteIcon,
+            moreIcon = screen.detailsIcon,
+            showNotes = settings.showNoteLine,
+        )
         // The chosen tab's content takes all the height the rows around it
         // leave (`weight(1f)`: the whole share of the free space).
         val fill = Modifier
@@ -798,6 +846,8 @@ private fun MainScreenContent(
                 taskIcon = screen.taskIcon,
                 narrow = narrow,
                 showDates = columns >= DATE_COLUMNS,
+                detailLook = detailLook,
+                onDetails = onDetails,
                 onEdit = onEdit,
                 onComplete = onComplete,
                 onDelete = onDelete,
@@ -810,6 +860,8 @@ private fun MainScreenContent(
                 eventIcon = screen.eventIcon,
                 narrow = narrow,
                 showDates = columns >= DATE_COLUMNS,
+                detailLook = detailLook,
+                onDetails = onDetails,
                 onEdit = onEdit,
                 onComplete = onComplete,
                 onDelete = onDelete,

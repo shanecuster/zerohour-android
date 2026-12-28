@@ -76,6 +76,8 @@ pub struct SettingsScreen {
     pub week_start: WeekStart,
     /// Whether the banner is shown.
     pub show_banner: bool,
+    /// Whether the lists show an item's note under its title.
+    pub show_note_line: bool,
 }
 
 // Another `#[uniffi::export] impl` block for `Database`; UniFFI gathers the
@@ -92,6 +94,7 @@ impl Database {
             time_format: stored.time_format.into(),
             week_start: crate::items::load_week_start(&db)?.into(),
             show_banner: stored.show_banner,
+            show_note_line: stored.show_note_line,
         })
     }
 
@@ -131,6 +134,15 @@ impl Database {
             .set_setting(settings_keys::BANNER, if show { "on" } else { "off" })?;
         Ok(())
     }
+
+    /// Shows or hides the notes in the lists, stored as "on" or "off". Like
+    /// every setting it stays on this phone. The terminal app has its own
+    /// setting for notes and doesn't read this one.
+    pub fn set_show_note_line(&self, show: bool) -> Result<(), FfiError> {
+        self.lock()?
+            .set_setting(settings_keys::NOTE_LINE, if show { "on" } else { "off" })?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -159,6 +171,7 @@ mod tests {
         assert_eq!(screen.time_format, TimeFormat::Hour12);
         assert_eq!(screen.week_start, WeekStart::Sunday);
         assert!(screen.show_banner);
+        assert!(screen.show_note_line);
         let _ = std::fs::remove_file(&path);
     }
 
@@ -171,6 +184,7 @@ mod tests {
         db.set_time_format(TimeFormat::Hour24).unwrap();
         db.set_week_start(WeekStart::Monday).unwrap();
         db.set_show_banner(false).unwrap();
+        db.set_show_note_line(false).unwrap();
 
         let screen = db.settings_screen().unwrap();
         assert_eq!(screen.theme_name, other_theme);
@@ -178,6 +192,7 @@ mod tests {
         assert_eq!(screen.time_format, TimeFormat::Hour24);
         assert_eq!(screen.week_start, WeekStart::Monday);
         assert!(!screen.show_banner);
+        assert!(!screen.show_note_line);
 
         // The stored text is what the terminal app writes and reads.
         let core = db.lock().unwrap();
@@ -186,7 +201,36 @@ mod tests {
         assert_eq!(get(settings_keys::TIME_FORMAT).as_deref(), Some("24h"));
         assert_eq!(get(settings_keys::WEEK_START).as_deref(), Some("monday"));
         assert_eq!(get(settings_keys::BANNER).as_deref(), Some("off"));
+        assert_eq!(get(settings_keys::NOTE_LINE).as_deref(), Some("off"));
+        // The terminal app's own notes setting is left alone.
+        assert_eq!(get(settings_keys::NOTES_VIEW), None);
         drop(core);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn the_note_line_is_on_unless_the_saved_word_is_off() {
+        let (db, path) = empty("note-line");
+        // What the settings page and the main screen each say, which must
+        // always be the same.
+        let shown = || {
+            let page = db.settings_screen().unwrap().show_note_line;
+            let lists = db.display_settings().unwrap().show_note_line;
+            assert_eq!(page, lists);
+            page
+        };
+        for (saved, expected) in [("off", false), ("on", true), ("garbage", true)] {
+            db.lock()
+                .unwrap()
+                .set_setting(settings_keys::NOTE_LINE, saved)
+                .unwrap();
+            assert_eq!(shown(), expected, "{saved}");
+        }
+        // Off and on again through the setter.
+        db.set_show_note_line(false).unwrap();
+        assert!(!shown());
+        db.set_show_note_line(true).unwrap();
+        assert!(shown());
         let _ = std::fs::remove_file(&path);
     }
 
