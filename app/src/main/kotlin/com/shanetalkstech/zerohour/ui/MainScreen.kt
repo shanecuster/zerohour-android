@@ -787,7 +787,11 @@ private fun MainScreenContent(
         }
 
         // Both lists draw the details under the titles the same way.
-        val detailLook = DetailLook(locationIcon = screen.locationIcon)
+        val detailLook = DetailLook(
+            locationIcon = screen.locationIcon,
+            noteIcon = screen.noteIcon,
+            showNotes = settings.showNoteLine,
+        )
         // The chosen tab's content takes all the height the rows around it
         // leave (`weight(1f)`: the whole share of the free space).
         val fill = Modifier

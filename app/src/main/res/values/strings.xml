@@ -129,6 +129,7 @@
 
     <!-- The icons in the lists, as screen readers name them. -->
     <string name="location_icon_name">Location</string>
+    <string name="note_icon_name">Note</string>
 
     <!-- Swipes: the word uncovered while a line is dragged. -->
     <string name="swipe_done">done</string>

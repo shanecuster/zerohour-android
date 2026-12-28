@@ -76,8 +76,9 @@ import uniffi.zerohour_ffi.TaskRow
 //
 // Unlike in the terminal app, where it follows the title, an item's location
 // gets its own line below, starting under the title: a phone is too narrow
-// for both on one line. An icon in front says what the text is. An item
-// without a location has no such line.
+// for both on one line. The item's note follows on a line of its own, unless
+// the notes are switched off in the settings. An icon in front says which is
+// which. An item with neither has no such lines.
 
 /**
  * Each list line is this many character rows tall. The terminal uses one row
@@ -100,9 +101,10 @@ private const val REPEAT_CELLS = 17
 
 /**
  * What both lists need to draw the details under a title, besides the items
- * themselves: the icons for the chosen icon mode ([locationIcon]).
+ * themselves: the icons for the chosen icon mode ([locationIcon] and
+ * [noteIcon]), and whether to show the notes ([showNotes], a setting).
  */
-data class DetailLook(val locationIcon: String)
+data class DetailLook(val locationIcon: String, val noteIcon: String, val showNotes: Boolean)
 
 /**
  * One detail under an item's title, such as its location: the [icon] in front
@@ -113,16 +115,19 @@ private data class DetailLine(val icon: String, val slot: ColorSlot, val iconNam
 
 /**
  * The details to show under an item's title, top to bottom: its [location],
- * if it has one. The icon's colour is the one the terminal app gives a
- * location. This is an extension function: it reads the icons of the
- * [DetailLook] it is called on.
+ * then its [notes] on one line. The icons' colours are the ones the terminal
+ * app gives a location and a note. This is an extension function: it reads
+ * the icons and the setting of the [DetailLook] it is called on.
  */
-private fun DetailLook.linesFor(location: String?): List<DetailLine> =
-    // `listOfNotNull` leaves out what is null, so an item without a location
-    // gets an empty list.
-    listOfNotNull(
+private fun DetailLook.linesFor(location: String?, notes: String?): List<DetailLine> {
+    val note = if (showNotes) oneLineNote(notes) else null
+    // `listOfNotNull` leaves out what is null, so an item with neither gets
+    // an empty list.
+    return listOfNotNull(
         location?.let { DetailLine(locationIcon, ColorSlot.TASK, R.string.location_icon_name, it) },
+        note?.let { DetailLine(noteIcon, ColorSlot.OK, R.string.note_icon_name, it) },
     )
+}
 
 /**
  * The Tasks box: the open tasks, already sorted by core.
@@ -186,7 +191,7 @@ fun TasksBox(
                             onTap = { onEdit(task.id) },
                             onSwipeRight = { onComplete(task.id) },
                             onSwipeLeft = { onDelete(task.id, task.plainTitle) },
-                            details = detailLook.linesFor(task.location),
+                            details = detailLook.linesFor(task.location, task.notes),
                             detailIndent = titleIndent(markerCells, priorityCells),
                         ) {
                             CellText(look, taskIcon, sectionColor, markerCells)
@@ -272,7 +277,7 @@ fun EventsBox(
                             onTap = { onEdit(event.id) },
                             onSwipeRight = { onComplete(event.id) },
                             onSwipeLeft = { onDelete(event.id, event.title) },
-                            details = detailLook.linesFor(event.location),
+                            details = detailLook.linesFor(event.location, event.notes),
                             detailIndent = detailIndent,
                         ) {
                             CellText(look, eventIcon, sectionColor, markerCells)
