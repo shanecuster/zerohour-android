@@ -1,5 +1,6 @@
 package com.shanetalkstech.zerohour.reminders
 
+import com.shanetalkstech.zerohour.log.ErrorLog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -66,6 +67,7 @@ class ReminderDoneReceiver : BroadcastReceiver() {
                 true
             }
             if (stillOpen) {
+                ErrorLog.record("reminder done", e)
                 ReminderNotifications.showProblem(
                     context,
                     tag,

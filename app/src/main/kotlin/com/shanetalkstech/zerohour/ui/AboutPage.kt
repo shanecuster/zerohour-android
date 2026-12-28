@@ -54,6 +54,7 @@ import uniffi.zerohour_ffi.FfiException
  * │ Source: core and desktop app ›       │
  * │ Share zerohour ›                     │
  * │ Rate on Google Play ›                │
+ * │ Error log ›                          │
  * │ Open source licenses ›               │
  * │                                      │
  * │ [ close ]                            │
@@ -64,10 +65,11 @@ import uniffi.zerohour_ffi.FfiException
  * debug builds. "Rate on Google Play" shows only when Google Play installed
  * the app. Every link is handed to another app (browser, Play, share sheet);
  * when no app can take it, a short message in the danger colour says so.
- * [onOpenLicenses] opens the licenses page; [onClose] (or back) closes this.
+ * [onOpenLicenses] opens the licenses page and [onOpenLogs] the error log;
+ * [onClose] (or back) closes this.
  */
 @Composable
-fun AboutPage(look: TuiLook, onOpenLicenses: () -> Unit, onClose: () -> Unit) {
+fun AboutPage(look: TuiLook, onOpenLicenses: () -> Unit, onOpenLogs: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     BackHandler(onBack = onClose)
 
@@ -148,6 +150,7 @@ fun AboutPage(look: TuiLook, onOpenLicenses: () -> Unit, onClose: () -> Unit) {
                     open { openPlayListing(context) }
                 }
             }
+            AboutRow(look, stringResource(R.string.about_logs), foreground, onClick = onOpenLogs)
             AboutRow(look, stringResource(R.string.about_licenses), foreground, onClick = onOpenLicenses)
             Spacer(Modifier.height(look.cell.rows(1)))
 

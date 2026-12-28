@@ -1,0 +1,3 @@
+- New: an error log under Settings, About. If something goes wrong, the details are saved on your phone only; copy or share them to report a problem.
+- Smaller, faster app (code optimization).
+- Your tasks, events and settings are untouched.

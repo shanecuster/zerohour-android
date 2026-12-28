@@ -1,5 +1,6 @@
 package com.shanetalkstech.zerohour.reminders
 
+import com.shanetalkstech.zerohour.log.ErrorLog
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -122,6 +123,7 @@ object ReminderScheduler {
             val plan: List<PlannedReminder>? = try {
                 plannedReminders(app)
             } catch (e: FfiException) {
+                ErrorLog.record("reminders: re-plan", e)
                 Log.w(TAG, "re-plan skipped: the plan could not be read (${e.javaClass.simpleName})")
                 replanCount.update { it + 1 }
                 return@withLock
@@ -276,6 +278,7 @@ internal fun BroadcastReceiver.finishInBackground(work: suspend () -> Unit) {
         try {
             work()
         } catch (e: Exception) {
+            ErrorLog.record("reminders: receiver", e)
             // Nothing a receiver could show; the next re-plan tries again.
             Log.w("zerohour.reminders", "receiver work failed (${e.javaClass.simpleName})")
         } finally {

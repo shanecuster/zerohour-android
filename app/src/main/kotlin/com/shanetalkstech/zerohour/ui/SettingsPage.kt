@@ -1,5 +1,6 @@
 package com.shanetalkstech.zerohour.ui
 
+import com.shanetalkstech.zerohour.log.ErrorLog
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -143,6 +144,7 @@ fun SettingsPage(
                 SettingsState(db.settingsScreen(), DatabaseHolder.usesDemo(context), remindersRow(context, db))
             }
         } catch (e: FfiException) {
+            ErrorLog.record("settings", e)
             error = e.explanation()
             null
         }

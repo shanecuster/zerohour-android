@@ -1,5 +1,6 @@
 package com.shanetalkstech.zerohour.ui
 
+import com.shanetalkstech.zerohour.log.ErrorLog
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -197,6 +198,7 @@ fun SyncPage(look: TuiLook, onClose: () -> Unit) {
             passwordSaved = saved is SavedPassword.Found
             if (saved is SavedPassword.Unreadable) message = SyncMessage(enterAgain, ColorSlot.WARN)
         } catch (e: FfiException) {
+            ErrorLog.record("sync page", e)
             message = SyncMessage(e.explanation(), ColorSlot.DANGER)
         }
     }
@@ -229,6 +231,7 @@ fun SyncPage(look: TuiLook, onClose: () -> Unit) {
             message = try {
                 withContext(Dispatchers.IO) { action() }
             } catch (e: FfiException) {
+                ErrorLog.record("sync page action", e)
                 SyncMessage(e.explanation(), ColorSlot.DANGER)
             }
             busy = false

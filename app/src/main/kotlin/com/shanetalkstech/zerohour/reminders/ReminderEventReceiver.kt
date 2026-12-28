@@ -1,5 +1,6 @@
 package com.shanetalkstech.zerohour.reminders
 
+import com.shanetalkstech.zerohour.log.ErrorLog
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -75,6 +76,7 @@ class ReminderEventReceiver : BroadcastReceiver() {
         try {
             work()
         } catch (e: FfiException) {
+            ErrorLog.record("reminder action", e)
             ReminderNotifications.showProblem(context, tag, title, context.getString(failed, e.explanation()))
             return
         }

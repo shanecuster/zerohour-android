@@ -1,5 +1,6 @@
 package com.shanetalkstech.zerohour.ui
 
+import com.shanetalkstech.zerohour.log.ErrorLog
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -172,7 +173,7 @@ private data class OpenForm(val form: ItemForm, val adding: Boolean, val editing
 /** A line swiped left, waiting for "delete" or "keep": its [id] and [title]. */
 private data class PendingDelete(val id: String, val title: String)
 
-/** Which full page is showing: the main screen with its tabs, settings, sync, reminders, About or licenses. */
+/** Which full page is showing: the main screen with its tabs, settings, sync, reminders, About, licenses or the error log. */
 private enum class Page {
     /** The main screen (header, the chosen tab, the tab bar). */
     MAIN,
@@ -191,6 +192,9 @@ private enum class Page {
 
     /** The open source licenses page, opened from the About page. */
     LICENSES,
+
+    /** The error log page, opened from the About page. */
+    LOGS,
 }
 
 /**
@@ -266,6 +270,7 @@ fun MainRoute() {
             status = try {
                 withContext(Dispatchers.IO) { action(DatabaseHolder.get(context)) }
             } catch (e: FfiException) {
+                ErrorLog.record("main screen action", e)
                 Status(e.explanation(), ColorSlot.DANGER)
             }
             reloads++
@@ -347,6 +352,7 @@ fun MainRoute() {
                 val form = withContext(Dispatchers.IO) { make(DatabaseHolder.get(context)) }
                 openForm = OpenForm(form, adding, editingId)
             } catch (e: FfiException) {
+                ErrorLog.record("open form", e)
                 status = Status(e.explanation(), ColorSlot.DANGER)
                 reloads++
             }
@@ -510,8 +516,12 @@ fun MainRoute() {
                     AboutPage(
                         look = look,
                         onOpenLicenses = { page = Page.LICENSES },
+                        onOpenLogs = { page = Page.LOGS },
                         onClose = { page = Page.SETTINGS },
                     )
+                } else if (page == Page.LOGS) {
+                    // Closing goes back to the About page it came from.
+                    LogsPage(look = look, onClose = { page = Page.ABOUT })
                 } else if (page == Page.LICENSES) {
                     // Closing goes back to the About page it came from.
                     LicensesPage(look = look, onClose = { page = Page.ABOUT })
@@ -671,12 +681,14 @@ private suspend fun load(context: Context, narrow: Boolean): LoadState =
         val db = try {
             DatabaseHolder.get(context)
         } catch (e: FfiException) {
+            ErrorLog.record("open database", e)
             return@withContext LoadState.OpenFailed(e.explanation())
         }
         try {
             val now = nowText()
             LoadState.Loaded(db.mainScreen(now, narrow), db.statsScreen(now), db.syncStatus(now))
         } catch (e: FfiException) {
+            ErrorLog.record("load main screen", e)
             LoadState.Failed(e.explanation())
         }
     }
