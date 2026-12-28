@@ -305,15 +305,15 @@ mod tests {
     }
 
     #[test]
-    fn a_new_database_file_is_at_schema_6() {
+    fn a_new_database_file_is_at_schema_7() {
         let path = temp_db_path("schema");
         let _ = std::fs::remove_file(&path);
         let db = Database::open(path.to_string_lossy().into_owned()).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 6);
+        assert_eq!(db.schema_version().unwrap(), 7);
         // Opening it again changes nothing.
         drop(db);
         let again = Database::open(path.to_string_lossy().into_owned()).unwrap();
-        assert_eq!(again.schema_version().unwrap(), 6);
+        assert_eq!(again.schema_version().unwrap(), 7);
         drop(again);
         let _ = std::fs::remove_file(&path);
     }

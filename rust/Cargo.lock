@@ -1372,8 +1372,8 @@ dependencies = [
 
 [[package]]
 name = "zerohour-core"
-version = "0.1.0"
-source = "git+https://github.com/shanecuster/zerohour?rev=0e477a1abb13bc40fe1e2c5bb4e75c9a8a07ac5f#0e477a1abb13bc40fe1e2c5bb4e75c9a8a07ac5f"
+version = "0.2.0"
+source = "git+https://github.com/shanecuster/zerohour?rev=91c7dd40ec968609dffa2462d75127407241147b#91c7dd40ec968609dffa2462d75127407241147b"
 dependencies = [
  "chrono",
  "directories",

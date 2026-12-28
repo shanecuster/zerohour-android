@@ -531,7 +531,7 @@ private fun FieldLine(
             BasicText(text = marker + row.label.padEnd(LABEL_CELLS) + " ", style = labelStyle)
             when (row.field) {
                 FormField.TITLE, FormField.DATE, FormField.TIME, FormField.EVERY_N,
-                FormField.END_DATE, FormField.NOTES ->
+                FormField.END_DATE, FormField.LOCATION, FormField.NOTES ->
                     TextInput(look, row.field, row.value, isFocused, onFocus, onText, Modifier.weight(1f))
 
                 FormField.PRIORITY, FormField.REPEAT, FormField.EVERY_UNIT,
@@ -629,7 +629,7 @@ private fun TextInput(
 
     // The keyboard to show: numbers for "every N", plain text (no
     // autocorrect fighting "fri" or "+3d") for the date and time, sentences
-    // for the title and notes. "Next" moves on to the next text box.
+    // for the title, location and notes. "Next" moves on to the next text box.
     val keyboard = when (field) {
         FormField.EVERY_N -> KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
         FormField.DATE, FormField.TIME, FormField.END_DATE ->
