@@ -1,6 +1,6 @@
 # Privacy policy: zerohour for Android
 
-Last updated: 2026-12-09
+Last updated: 2026-12-27
 
 zerohour is a to-do list and countdown app. It does not collect your data, and
 nothing you do in it is sent to the developer. There are no accounts, no ads, no
@@ -10,11 +10,16 @@ anywhere by the app.)
 
 ## What stays on your device
 
-Your tasks, events, notes, completion history and settings are stored in the
-app's private storage on your phone. They are not copied to Google's cloud
+Your tasks and events (title, notes, and location, with their dates and other
+fields), completion history and settings are stored in the app's private storage
+on your phone. They are not copied to Google's cloud
 backups, and they are not copied to a new phone during Android's setup
 transfer either: the app excludes all of its data from both. Uninstalling the
 app removes them.
+
+The *location* of a task or event is text you type yourself, such as an address
+or an office name. The app never reads your device's location and has no location
+permission. It doesn't look the text up on a map or anywhere else.
 
 The app asks for these permissions:
 
@@ -47,8 +52,8 @@ When it is on, it runs when you tap **sync now** or pull down on the Tasks or
 Events list, and, only if you also switch on **On launch** on the Sync page (off by default), once in the background each
 time you open the app. If the server cannot be reached, that sync simply stops
 without retrying. The app never syncs on a timer or while it is closed. When
-used, it copies your tasks, events,
-notes and completion history to the CouchDB server whose address, database name,
+used, it copies your tasks and events (title, notes, and location, with their
+other fields) and completion history to the CouchDB server whose address, database name,
 username and password you entered. The developer has no access to it. The
 address must use `https://`; plain `http://` is not allowed. The server's
 certificate is checked against the list of public certificate authorities
@@ -71,8 +76,11 @@ anywhere. The reminder settings are stored on this phone only and are never
 synced. To know which alarms to cancel, the app keeps a list of the alarms it
 has set (task and event IDs and times, no titles) in a folder Android never
 backs up or copies to a new phone. Reminder notifications show the task's or
-event's title, also on the lock screen; Android's own lock-screen notification
-settings apply.
+event's title and, if it has one, its location. The title is also shown on the
+lock screen. The location is left out there if your phone hides sensitive
+notification content on the lock screen; if your phone is set to show all
+content, the location is shown there too. You choose this in Android's
+notification settings.
 
 ## Files you export
 
