@@ -145,8 +145,17 @@ pub struct PlannedReminder {
     /// The notification's title (the task's title, or "3 overdue tasks").
     pub title: String,
     /// The notification's text, e.g. "Due 2:00 PM" or "Day 5 of 24 · 19 days
-    /// left", in core's words.
+    /// left", in core's words. It never names the location, so it is what a
+    /// locked phone may show.
     pub body: String,
+    /// Where the task or event takes place, if it has a location. The digest
+    /// never has one.
+    pub location: Option<String>,
+    /// The whole notification text, for an unlocked phone: `body` with the
+    /// location after it, "Due 2:00 PM · Elm St office". Core joins the two,
+    /// so the phone and the desktop word it the same. Without a location it
+    /// equals `body`.
+    pub full_body: String,
     /// True only for an event's daily reminder on the last day of its range.
     pub last_day: bool,
     /// The buttons its notification offers (see [`ReminderActions`]).
@@ -166,6 +175,9 @@ impl PlannedReminder {
                 reminder.fire_at.format("%a"),
                 format_time(reminder.fire_at.time(), time_format)
             ),
+            // Before the lines below, which move the texts out of `reminder`.
+            full_body: reminder.full_body(),
+            location: reminder.location,
             item_id: reminder.item_id,
             title: reminder.title,
             body: reminder.body,
@@ -543,7 +555,41 @@ mod tests {
         assert_eq!(first.when_text, "Mon 2:00 PM");
         assert_eq!(first.title, "Fill Out Your Timesheet");
         assert_eq!(first.body, "Due 2:00 PM");
+        // No location: the full text is the same.
+        assert_eq!(first.location, None);
+        assert_eq!(first.full_body, first.body);
         assert!(db.is_open_task(id).unwrap());
+        drop(db);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn the_location_is_only_in_the_full_text() {
+        let (db, path) = file_db("location");
+        db.set_reminders_enabled(true).unwrap();
+        let id = add_timesheet(&db, monday());
+        {
+            // A block of its own, so the lock is released before `db` is
+            // used again below.
+            let core = db.lock().unwrap();
+            let mut item = core.get_item(&id).unwrap().unwrap();
+            item.location = Some("Elm St office".into());
+            core.update_item(&mut item, Utc::now()).unwrap();
+        }
+        let plan = db.plan_reminders(MONDAY_ONE_PM.into(), 24).unwrap();
+        let first = &plan[0];
+        assert_eq!(first.location.as_deref(), Some("Elm St office"));
+        assert_eq!(first.full_body, "Due 2:00 PM · Elm St office");
+        // What a locked phone shows must not give the location away.
+        for public in [&first.title, &first.body, &first.when_text] {
+            assert!(!public.contains("Elm St"), "{public}");
+        }
+        // The same when the alarm goes off, which is what gets shown.
+        let shown = db
+            .reminder_now(first.key.clone(), "2026-10-26T14:00:00-05:00".into())
+            .unwrap()
+            .unwrap();
+        assert_eq!(&shown, first);
         drop(db);
         let _ = std::fs::remove_file(&path);
     }

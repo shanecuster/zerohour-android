@@ -1,0 +1,4 @@
+- New: an optional location on tasks and events, like an address or office name. It's shown under the title and in reminders.
+- If your phone hides sensitive notifications on the lock screen, the location is left out there.
+- The location is only text you type: the app never reads your phone's location.
+- Using sync? Update all your devices before adding locations.

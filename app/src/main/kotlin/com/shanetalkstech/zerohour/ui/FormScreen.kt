@@ -27,31 +27,39 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
 import com.shanetalkstech.zerohour.R
 import com.shanetalkstech.zerohour.data.DatabaseHolder
 import com.shanetalkstech.zerohour.data.explanation
 import com.shanetalkstech.zerohour.data.nowText
+import com.shanetalkstech.zerohour.reminders.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.shanetalkstech.zerohour.reminders.ReminderScheduler
 import uniffi.zerohour_ffi.ColorSlot
 import uniffi.zerohour_ffi.DailyReminders
 import uniffi.zerohour_ffi.FfiException
@@ -522,16 +530,25 @@ private fun FieldLine(
     }
     val marker = if (isFocused) "› " else "  "
     val indent = Modifier.padding(start = look.cell.columns(VALUE_INDENT_CELLS))
+    // The location is the one value that can take several lines.
+    val wraps = row.field == FormField.LOCATION
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = look.cell.rows(LINE_ROWS)),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = look.cell.rows(LINE_ROWS))
+                // Half a blank row above and below: on one line that is the
+                // same height as the other rows, and on more it keeps the
+                // text apart from them.
+                .padding(vertical = if (wraps) look.cell.rows(1) / 2 else 0.dp),
+            // A label stays beside the first line of a value that wraps.
+            verticalAlignment = if (wraps) Alignment.Top else Alignment.CenterVertically,
         ) {
             BasicText(text = marker + row.label.padEnd(LABEL_CELLS) + " ", style = labelStyle)
             when (row.field) {
                 FormField.TITLE, FormField.DATE, FormField.TIME, FormField.EVERY_N,
-                FormField.END_DATE, FormField.NOTES ->
+                FormField.END_DATE, FormField.LOCATION, FormField.NOTES ->
                     TextInput(look, row.field, row.value, isFocused, onFocus, onText, Modifier.weight(1f))
 
                 FormField.PRIORITY, FormField.REPEAT, FormField.EVERY_UNIT,
@@ -597,8 +614,13 @@ private fun FieldLine(
 }
 
 /**
- * A one-line text box in the terminal style: the bundled font, the theme's
- * text colour, an accent-coloured cursor, and no frame.
+ * A text box in the terminal style: the bundled font, the theme's text
+ * colour, an accent-coloured cursor, and no frame.
+ *
+ * It has one line, which scrolls sideways when the text is longer. The
+ * location's box wraps onto more lines instead, so a long address can be read
+ * whole. It still holds a single line of *text*: Enter goes to the next box,
+ * as in the others, and pasted line breaks become blanks.
  *
  * The text box keeps its own copy of the text together with the cursor
  * position (`TextFieldValue`); every change is passed on with [onText]. If
@@ -629,7 +651,7 @@ private fun TextInput(
 
     // The keyboard to show: numbers for "every N", plain text (no
     // autocorrect fighting "fri" or "+3d") for the date and time, sentences
-    // for the title and notes. "Next" moves on to the next text box.
+    // for the title, location and notes. "Next" moves on to the next text box.
     val keyboard = when (field) {
         FormField.EVERY_N -> KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
         FormField.DATE, FormField.TIME, FormField.END_DATE ->
@@ -644,24 +666,48 @@ private fun TextInput(
         null
     }
 
+    // Only the location wraps (see above).
+    val wraps = field == FormField.LOCATION
+    val focusManager = LocalFocusManager.current
+
     BasicTextField(
         value = text,
         onValueChange = { new ->
             // "Every N" takes digits only; filtering here too keeps the box
-            // showing exactly what the Rust side stored.
-            val cleaned = if (field == FormField.EVERY_N) {
-                new.copy(text = new.text.filter { it in '0'..'9' })
-            } else {
-                new
+            // showing exactly what the Rust side stored. A location is one
+            // line, so a pasted address gets blanks for its line breaks. Its
+            // length isn't limited here: saving a location that is too long
+            // says so, instead of cutting the end off unnoticed.
+            val cleaned = when (field) {
+                FormField.EVERY_N -> new.copy(text = new.text.filter { it in '0'..'9' })
+                FormField.LOCATION -> new.copy(text = onOneLine(new.text))
+                else -> new
             }
             text = cleaned
             if (cleaned.text != value) onText(cleaned.text)
         },
-        singleLine = true,
+        singleLine = !wraps,
         textStyle = look.text.copy(color = look.color(ColorSlot.FOREGROUND)),
         cursorBrush = SolidColor(look.color(ColorSlot.ACCENT)),
         keyboardOptions = keyboard,
-        modifier = modifier.onFocusChanged { if (it.isFocused) onFocus() },
+        modifier = modifier
+            .onFocusChanged { if (it.isFocused) onFocus() }
+            // A connected keyboard's Enter and Tab. A one-line box moves on by
+            // itself; one that wraps would type a line break or a tab. So the
+            // wrapping box moves on here (Shift+Tab: back). `true` means "this
+            // key is dealt with", so the box doesn't get it as well. The
+            // on-screen keyboard's Next key doesn't come through here: it
+            // follows `imeAction` in both kinds of box.
+            .onPreviewKeyEvent { event ->
+                val movesOn = event.key == Key.Enter || event.key == Key.NumPadEnter || event.key == Key.Tab
+                if (!wraps || !movesOn) return@onPreviewKeyEvent false
+                // Each press arrives twice, going down and coming up; act once.
+                if (event.type == KeyEventType.KeyDown) {
+                    val back = event.key == Key.Tab && event.isShiftPressed
+                    focusManager.moveFocus(if (back) FocusDirection.Previous else FocusDirection.Next)
+                }
+                true
+            },
         // The "decoration" draws around the editable text: here, just the
         // placeholder behind it when the box is empty and not in use.
         decorationBox = { innerTextField ->

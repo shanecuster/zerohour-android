@@ -317,6 +317,87 @@ mod tests {
         );
     }
 
+    /// The one stored item's location.
+    fn stored_location(db: &Database) -> Option<String> {
+        let items = db.lock().unwrap().list_items().unwrap();
+        assert_eq!(items.len(), 1);
+        items[0].location.clone()
+    }
+
+    #[test]
+    fn a_location_is_optional_and_saved_on_one_line() {
+        for kind in [ItemKind::Task, ItemKind::Event] {
+            // What is typed, and what is stored: trimmed, with line breaks
+            // and runs of blanks as one blank. Only blanks is no location.
+            for (typed, stored) in [
+                ("", None),
+                ("  \n ", None),
+                ("  12 Elm St\r\nSuite   4 ", Some("12 Elm St Suite 4")),
+            ] {
+                let db = empty();
+                let form = db.new_form().unwrap();
+                form.set_kind(kind).unwrap();
+                form.set_text(FormField::Title, "Dentist".into()).unwrap();
+                form.set_text(FormField::Date, "+3d".into()).unwrap();
+                form.set_text(FormField::Location, typed.into()).unwrap();
+                db.save_form(form, NOW.into()).unwrap();
+                assert_eq!(
+                    stored_location(&db).as_deref(),
+                    stored,
+                    "{kind:?} {typed:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_location_over_200_characters_is_refused_and_never_cut() {
+        let db = empty();
+        let form = db.new_form().unwrap();
+        form.set_text(FormField::Title, "Dentist".into()).unwrap();
+        // Accented letters: 200 characters, but 400 bytes.
+        let longest = "é".repeat(200);
+        form.set_text(FormField::Location, format!("{longest}x"))
+            .unwrap();
+        assert_eq!(
+            db.save_form(form.clone(), NOW.into()).unwrap(),
+            SaveOutcome::Invalid {
+                message: "The location is too long: 201 characters, and 200 fit.".into()
+            }
+        );
+        // Nothing was saved, and the form still has everything typed.
+        assert!(db.lock().unwrap().list_items().unwrap().is_empty());
+        let rows = form.view(NOW.into()).unwrap().rows;
+        let typed = rows
+            .iter()
+            .find(|row| row.field == FormField::Location)
+            .unwrap();
+        assert_eq!(typed.value.chars().count(), 201);
+
+        // Exactly 200 fit.
+        form.set_text(FormField::Location, longest.clone()).unwrap();
+        db.save_form(form, NOW.into()).unwrap();
+        assert_eq!(stored_location(&db), Some(longest));
+    }
+
+    #[test]
+    fn editing_shows_the_location_and_clearing_it_removes_it() {
+        let db = empty();
+        let form = db.new_form().unwrap();
+        form.set_text(FormField::Title, "Dentist".into()).unwrap();
+        form.set_text(FormField::Location, "Elm St office".into())
+            .unwrap();
+        db.save_form(form, NOW.into()).unwrap();
+        let id = db.lock().unwrap().list_items().unwrap()[0].id.clone();
+
+        let form = db.edit_form(id).unwrap();
+        let rows = form.view(NOW.into()).unwrap().rows;
+        assert!(rows.iter().any(|row| row.value == "Elm St office"));
+        form.set_text(FormField::Location, String::new()).unwrap();
+        db.save_form(form, NOW.into()).unwrap();
+        assert_eq!(stored_location(&db), None);
+    }
+
     #[test]
     fn editing_changes_the_stored_item_and_keeps_its_kind() {
         let db = empty();

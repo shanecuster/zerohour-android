@@ -123,7 +123,7 @@ fun AboutPage(look: TuiLook, onOpenLicenses: () -> Unit, onOpenLogs: () -> Unit,
     ) {
         Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
             MutedText(look, version)
-            // "database schema 6": lets anyone check an update's migration ran.
+            // "database schema 7": lets anyone check an update's migration ran.
             val schemaVersion = schema
             if (schemaVersion != null) {
                 MutedText(look, stringResource(R.string.about_schema, schemaVersion))

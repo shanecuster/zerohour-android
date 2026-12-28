@@ -12,7 +12,9 @@ import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,7 +22,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -69,6 +71,10 @@ import uniffi.zerohour_ffi.TaskRow
 // with one blank column between columns. The parts in [brackets] appear only
 // on wide screens, as in the terminal app. All texts and colour slots come
 // from the Rust side; this file only lays them out.
+//
+// Unlike in the terminal app, where it follows the title, an item's location
+// gets its own line below, starting under the title: a phone is too narrow
+// for both on one line. An item without a location has no such line.
 
 /**
  * Each list line is this many character rows tall. The terminal uses one row
@@ -76,6 +82,9 @@ import uniffi.zerohour_ffi.TaskRow
  * "taller rows for fingers") while staying on the character grid.
  */
 const val LINE_ROWS = 2
+
+/** The most lines a location takes in a list; the rest is cut with "…". */
+private const val LOCATION_LINES = 2
 
 /** Width of the date column ("Thu Oct 08" or "Oct 07 2027"), as in the terminal app. */
 private const val DATE_CELLS = 11
@@ -146,6 +155,8 @@ fun TasksBox(
                             onTap = { onEdit(task.id) },
                             onSwipeRight = { onComplete(task.id) },
                             onSwipeLeft = { onDelete(task.id, task.plainTitle) },
+                            location = task.location,
+                            locationIndent = titleIndent(markerCells, priorityCells),
                         ) {
                             CellText(look, taskIcon, sectionColor, markerCells)
                             Gap(look)
@@ -215,6 +226,10 @@ fun EventsBox(
                 // has an end date, so a list without any looks as before (as in
                 // the terminal app). Its width is the widest mark shown.
                 val markCells = events.mapNotNull { it.mark }.maxOfOrNull { cellCount(it.text) }
+                // The bell column, when shown, moves the titles to the right,
+                // and the locations under them too.
+                val locationIndent =
+                    if (markCells == null) titleIndent(markerCells) else titleIndent(markerCells, markCells)
 
                 // `fillMaxSize`: the list takes the whole box even when its lines
                 // are fewer, so a drag in the blank space below them pulls too.
@@ -225,6 +240,8 @@ fun EventsBox(
                             onTap = { onEdit(event.id) },
                             onSwipeRight = { onComplete(event.id) },
                             onSwipeLeft = { onDelete(event.id, event.title) },
+                            location = event.location,
+                            locationIndent = locationIndent,
                         ) {
                             CellText(look, eventIcon, sectionColor, markerCells)
                             if (markCells != null) {
@@ -358,8 +375,11 @@ private class SwipeFling(
 }
 
 /**
- * One list line: a row of cells, [LINE_ROWS] character rows tall, with its
- * contents centred vertically.
+ * One list line: a row of cells, at least [LINE_ROWS] character rows tall,
+ * with its contents centred vertically. An item's [location], if it has one,
+ * goes under the cells, [locationIndent] columns in, and makes the line one
+ * or two rows taller. All of the line, the location included, can be tapped
+ * and swiped.
  *
  * Touch, as the plan sets out: one tap runs [onTap]; dragging the line to
  * the right and letting go runs [onSwipeRight], to the left [onSwipeLeft],
@@ -384,6 +404,8 @@ private fun SwipeLine(
     onTap: () -> Unit,
     onSwipeRight: () -> Unit,
     onSwipeLeft: () -> Unit,
+    location: String?,
+    locationIndent: Int,
     content: @Composable RowScope.() -> Unit,
 ) {
     val state = remember { AnchoredDraggableState(initialValue = SwipeAnchor.REST) }
@@ -414,7 +436,8 @@ private fun SwipeLine(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(look.cell.rows(LINE_ROWS)),
+            // A minimum, not a fixed height: the line grows with its contents.
+            .heightIn(min = look.cell.rows(LINE_ROWS)),
     ) {
         // The resting positions, in pixels: a whole line's width either side.
         // They depend on the width, so they are set (again) after each layout.
@@ -452,10 +475,10 @@ private fun SwipeLine(
         // On top: the line itself, moved by the drag. It paints the theme
         // background so the hint underneath only shows where it has moved
         // away.
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(look.cell.rows(LINE_ROWS))
+                .heightIn(min = look.cell.rows(LINE_ROWS))
                 .offset { IntOffset(dragged.roundToInt(), 0) }
                 .background(look.color(ColorSlot.BACKGROUND))
                 .anchoredDraggable(
@@ -464,20 +487,36 @@ private fun SwipeLine(
                     interactionSource = interactions,
                     flingBehavior = fling,
                 )
-                .clickable(onClick = onTap),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
+                .clickable(onClick = onTap)
+                // With a location the texts fill the line's two rows, so half
+                // a blank row above and below keeps them apart from the next
+                // item: the same blank a line without a location has.
+                .padding(vertical = if (location == null) 0.dp else look.cell.rows(1) / 2),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            // The cells: icons, title, due text. Always the first line.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+            if (location != null) LocationText(look, location, locationIndent)
+        }
     }
 }
 
 /**
  * The word shown in the space a dragged line uncovers, at one end of the
  * line ([alignment]), bold in [slot]'s colour.
+ *
+ * `matchParentSize` makes it exactly as tall as the line on top of it,
+ * whatever that line's height is, without having a say in that height
+ * itself. (`fillMaxSize` would not work: in a scrolling list there is no
+ * largest height to fill.) It only exists inside a Box, hence `BoxScope`.
  */
 @Composable
-private fun SwipeHint(look: TuiLook, text: Int, slot: ColorSlot, alignment: Alignment) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = alignment) {
+private fun BoxScope.SwipeHint(look: TuiLook, text: Int, slot: ColorSlot, alignment: Alignment) {
+    Box(modifier = Modifier.matchParentSize(), contentAlignment = alignment) {
         BasicText(
             text = stringResource(text),
             style = look.text.copy(color = look.color(slot), fontWeight = FontWeight.Bold),
@@ -541,6 +580,24 @@ private fun RowScope.TitleText(look: TuiLook, text: String, color: Color) {
         style = look.text.copy(color = color),
         maxLines = 1,
         softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/**
+ * An item's [location] on its own muted line under the title, starting
+ * [indentCells] columns in (see [titleIndent]). It may use all the width to
+ * the right edge, also under the due text, because nothing else is on this
+ * line. A long one wraps between words onto a second line, and ends in "…"
+ * after [LOCATION_LINES] lines; the edit form shows it whole.
+ */
+@Composable
+private fun LocationText(look: TuiLook, location: String, indentCells: Int) {
+    BasicText(
+        text = location,
+        modifier = Modifier.padding(start = look.cell.columns(indentCells)),
+        style = look.text.copy(color = look.color(ColorSlot.MUTED)),
+        maxLines = LOCATION_LINES,
         overflow = TextOverflow.Ellipsis,
     )
 }

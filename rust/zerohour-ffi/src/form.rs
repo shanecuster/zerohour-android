@@ -98,6 +98,8 @@ pub enum FormField {
     /// Free text: the end date as typed ("12/24", "+23"), counted from the
     /// start. "Ends on" on events, "Until" on repeating tasks; empty = no end.
     EndDate,
+    /// Free text: where it takes place (an address, an office name). Optional.
+    Location,
     /// Free text: notes.
     Notes,
 }
@@ -120,6 +122,7 @@ impl From<Field> for FormField {
             Field::EveryUnit => FormField::EveryUnit,
             Field::KeepAfterPass => FormField::KeepAfterPass,
             Field::EndDate => FormField::EndDate,
+            Field::Location => FormField::Location,
             Field::Notes => FormField::Notes,
         }
     }
@@ -144,6 +147,7 @@ impl From<FormField> for Field {
             FormField::EveryUnit => Field::EveryUnit,
             FormField::KeepAfterPass => Field::KeepAfterPass,
             FormField::EndDate => Field::EndDate,
+            FormField::Location => Field::Location,
             FormField::Notes => Field::Notes,
         }
     }
@@ -380,8 +384,20 @@ impl ItemForm {
                 input.every_n = text.chars().filter(char::is_ascii_digit).collect()
             }
             FormField::EndDate => input.end_text = text,
+            FormField::Location => input.location = text,
             FormField::Notes => input.notes = text,
-            _ => {}
+            // Not text boxes. They are listed one by one instead of with a
+            // catch-all `_`, so the compiler stops the build when a new field
+            // is added: with `_`, typing in a new text field would silently
+            // be lost.
+            FormField::Priority
+            | FormField::Repeat
+            | FormField::Days
+            | FormField::Ordinal
+            | FormField::Weekday
+            | FormField::Month
+            | FormField::EveryUnit
+            | FormField::KeepAfterPass => {}
         }
         Ok(())
     }
@@ -708,6 +724,7 @@ mod tests {
                 FormField::Date,
                 FormField::Time,
                 FormField::Repeat,
+                FormField::Location,
                 FormField::Notes
             ]
         );
@@ -716,6 +733,31 @@ mod tests {
         assert!(fields(&form).contains(&FormField::KeepAfterPass));
         assert!(!fields(&form).contains(&FormField::Priority));
         assert_eq!(row(&form, FormField::Date).label, "Date");
+        // Both kinds end with the location, just above the notes.
+        assert!(fields(&form).ends_with(&[FormField::Location, FormField::Notes]));
+        assert_eq!(row(&form, FormField::Location).label, "Location");
+    }
+
+    #[test]
+    fn typing_reaches_every_text_field() {
+        let form = blank();
+        // A task with the custom repeat ("every N") shows every text field
+        // there is, so step the repeat choice until it is on that one.
+        while row(&form, FormField::Repeat).value != "custom" {
+            form.step_choice(FormField::Repeat, true).unwrap();
+        }
+        // Core says which fields are text; each of them must keep what is
+        // typed. A text field `set_text` forgets would stay as it was.
+        let text_fields: Vec<FormField> = fields(&form)
+            .into_iter()
+            .filter(|&field| Field::from(field).is_text())
+            .collect();
+        assert!(text_fields.contains(&FormField::Location));
+        for field in text_fields {
+            // Digits, because "every N" keeps nothing else.
+            form.set_text(field, "7".into()).unwrap();
+            assert_eq!(row(&form, field).value, "7", "{field:?}");
+        }
     }
 
     #[test]

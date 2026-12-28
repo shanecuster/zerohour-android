@@ -13,6 +13,11 @@ Status: early development. The app is built in small steps (see
 [ANDROID_PLAN.md](ANDROID_PLAN.md)); the Rust engine is shared with the terminal
 app and pinned to one commit.
 
+Both can have an optional **location**: one line of text you type, like an
+address or an office name, up to 200 characters. The lists show it muted on its
+own line under the title, on up to two lines; tap the item to read a longer one
+whole. Reminders name it too. The app never reads the phone's own location.
+
 ## Gestures
 
 - **Swipe right** on a task: done. **Swipe left**: delete (it asks first;
@@ -97,6 +102,11 @@ Android alarms and notifications; nothing about them leaves the phone.
   the phone was off or locked is not replayed.
 - **Force stop** (in the system's app settings) wipes the app's alarms until
   the app is opened again.
+- **On a locked phone:** a reminder names the location ("Due 2:00 PM · Elm St
+  office"), but has a second version without it for the lock screen. Android
+  shows that one only when **Show sensitive content** is off (on Android 17:
+  system Settings → Notifications → Notifications on lock screen); it can be on
+  by default. The title and the buttons are in both.
 - **Daylight saving:** a reminder in the hour the clocks skip comes just after
   it (02:30 becomes 03:30); in the hour that happens twice, at the first one.
 
@@ -112,10 +122,10 @@ than one device is connected (`adb devices` lists them).
 
 ## Updating and the database
 
-An update whose core adds a migration (0.4.0 goes from schema 4 to 6) applies
+An update whose core adds a migration (0.5.0 goes from schema 6 to 7) applies
 it the first time the app opens its database. Each step runs in a
 transaction: it finishes, or nothing changes. Settings → About shows
-"database schema 6" afterwards. If the database can't be opened, the app
+"database schema 7" afterwards. If the database can't be opened, the app
 says so on its own screen with only **try again**; nothing there deletes or
 resets anything.
 
@@ -133,6 +143,12 @@ way: it is not debuggable, and the app keeps its data out of Android's backups
 on purpose. Its only copy elsewhere is your sync server, if sync is set up:
 sync just before updating (tasks, events, notes and completions are on the
 server; the phone's own settings are not).
+
+**0.5.0 and sync:** an item with a location syncs in a newer format (document
+v6), which older versions skip. Update every device, desktop included, before
+adding locations. The first sync after the update compares everything with the
+server once, so it can take a little longer; it also fetches items the older
+version had skipped.
 
 ## About
 
