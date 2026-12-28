@@ -14,15 +14,21 @@ Status: early development. The app is built in small steps (see
 app and pinned to one commit.
 
 Both can have an optional **location**: one line of text you type, like an
-address or an office name, up to 200 characters. The lists show it muted on its
-own line under the title, on up to two lines; tap the item to read a longer one
-whole. Reminders name it too. The app never reads the phone's own location.
+address or an office name, up to 200 characters. Reminders name it too. The app
+never reads the phone's own location.
+
+The lists show an item's location and its **note** under the title, each with
+its own icon and on up to two lines. When that isn't all of it, an icon after
+the title opens a box with the whole text, which you can also select and copy.
+**Settings → List notes** leaves the notes out of the lists; a line with a note
+then has the icon instead.
 
 ## Gestures
 
 - **Swipe right** on a task: done. **Swipe left**: delete (it asks first;
   **[ keep ]** is on the left, where the swipe ends, **[ delete ]** on the
-  right). **Tap**: edit. A swipe acts once the line is dragged past 60% of
+  right). **Tap**: edit, or, on the icon after a title, show the whole
+  location and note. A swipe acts once the line is dragged past 60% of
   the screen width (the phone vibrates at that point), or flicked fast after
   30%; anything less springs back.
 - **Undo:** after a Done or a delete, the bottom row ends in **[ undo ]**
