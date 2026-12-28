@@ -733,6 +733,9 @@ mod tests {
         assert!(fields(&form).contains(&FormField::KeepAfterPass));
         assert!(!fields(&form).contains(&FormField::Priority));
         assert_eq!(row(&form, FormField::Date).label, "Date");
+        // Both kinds end with the location, just above the notes.
+        assert!(fields(&form).ends_with(&[FormField::Location, FormField::Notes]));
+        assert_eq!(row(&form, FormField::Location).label, "Location");
     }
 
     #[test]

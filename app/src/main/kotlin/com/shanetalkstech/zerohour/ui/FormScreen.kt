@@ -648,11 +648,14 @@ private fun TextInput(
         value = text,
         onValueChange = { new ->
             // "Every N" takes digits only; filtering here too keeps the box
-            // showing exactly what the Rust side stored.
-            val cleaned = if (field == FormField.EVERY_N) {
-                new.copy(text = new.text.filter { it in '0'..'9' })
-            } else {
-                new
+            // showing exactly what the Rust side stored. A location is one
+            // line, so a pasted address gets blanks for its line breaks. Its
+            // length isn't limited here: saving a location that is too long
+            // says so, instead of cutting the end off unnoticed.
+            val cleaned = when (field) {
+                FormField.EVERY_N -> new.copy(text = new.text.filter { it in '0'..'9' })
+                FormField.LOCATION -> new.copy(text = onOneLine(new.text))
+                else -> new
             }
             text = cleaned
             if (cleaned.text != value) onText(cleaned.text)
