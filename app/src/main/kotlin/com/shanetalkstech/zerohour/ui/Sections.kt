@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,7 +21,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -358,8 +359,8 @@ private class SwipeFling(
 }
 
 /**
- * One list line: a row of cells, [LINE_ROWS] character rows tall, with its
- * contents centred vertically.
+ * One list line: a row of cells, at least [LINE_ROWS] character rows tall,
+ * with its contents centred vertically. Taller contents make the line taller.
  *
  * Touch, as the plan sets out: one tap runs [onTap]; dragging the line to
  * the right and letting go runs [onSwipeRight], to the left [onSwipeLeft],
@@ -414,7 +415,8 @@ private fun SwipeLine(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(look.cell.rows(LINE_ROWS)),
+            // A minimum, not a fixed height: the line grows with its contents.
+            .heightIn(min = look.cell.rows(LINE_ROWS)),
     ) {
         // The resting positions, in pixels: a whole line's width either side.
         // They depend on the width, so they are set (again) after each layout.
@@ -455,7 +457,7 @@ private fun SwipeLine(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(look.cell.rows(LINE_ROWS))
+                .heightIn(min = look.cell.rows(LINE_ROWS))
                 .offset { IntOffset(dragged.roundToInt(), 0) }
                 .background(look.color(ColorSlot.BACKGROUND))
                 .anchoredDraggable(
@@ -474,10 +476,15 @@ private fun SwipeLine(
 /**
  * The word shown in the space a dragged line uncovers, at one end of the
  * line ([alignment]), bold in [slot]'s colour.
+ *
+ * `matchParentSize` makes it exactly as tall as the line on top of it,
+ * whatever that line's height is, without having a say in that height
+ * itself. (`fillMaxSize` would not work: in a scrolling list there is no
+ * largest height to fill.) It only exists inside a Box, hence `BoxScope`.
  */
 @Composable
-private fun SwipeHint(look: TuiLook, text: Int, slot: ColorSlot, alignment: Alignment) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = alignment) {
+private fun BoxScope.SwipeHint(look: TuiLook, text: Int, slot: ColorSlot, alignment: Alignment) {
+    Box(modifier = Modifier.matchParentSize(), contentAlignment = alignment) {
         BasicText(
             text = stringResource(text),
             style = look.text.copy(color = look.color(slot), fontWeight = FontWeight.Bold),
